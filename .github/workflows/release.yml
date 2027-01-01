@@ -36,18 +36,12 @@ jobs:
         run: |
           set -euo pipefail
 
-          labels=$(gh api \
+          release_label=$(gh api \
             -H "Accept: application/vnd.github+json" \
             "repos/${GITHUB_REPOSITORY}/commits/${TESTED_SHA}/pulls" \
-            --jq '[.[].labels[].name] | join(" ")')
+            --jq '[.[].labels[].name | select(. == "release:major" or . == "release:minor" or . == "release:patch")] | unique | if length == 1 then .[0] else "" end')
 
-          release_label_count=0
-          for label in release:major release:minor release:patch; do
-            if [[ " $labels " == *" $label "* ]]; then
-              release_label_count=$((release_label_count + 1))
-            fi
-          done
-          if (( release_label_count != 1 )); then
+          if [[ -z "$release_label" ]]; then
             echo "Merged pull request must have exactly one release label." >&2
             exit 1
           fi
@@ -56,11 +50,11 @@ jobs:
           version=${latest#v}
           IFS=. read -r major minor patch <<< "$version"
 
-          if [[ " $labels " == *" release:major "* ]]; then
+          if [[ "$release_label" == "release:major" ]]; then
             major=$((major + 1))
             minor=0
             patch=0
-          elif [[ " $labels " == *" release:minor "* ]]; then
+          elif [[ "$release_label" == "release:minor" ]]; then
             minor=$((minor + 1))
             patch=0
           else
