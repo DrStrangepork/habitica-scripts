@@ -50,4 +50,4 @@ if req.json()['data']['preferences']['sleep']:
     print("Already sleeping")
 else:
     req = requests.post(args.baseurl + "user/sleep", headers=headers, timeout=10)
-    print("Now slepping at the Inn")
+    print("Now sleeping at the Inn")
