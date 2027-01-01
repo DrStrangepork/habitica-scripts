@@ -32,6 +32,17 @@ jobs:
             "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}/pulls" \
             --jq '[.[].labels[].name] | join(" ")')
 
+          release_label_count=0
+          for label in release:major release:minor release:patch; do
+            if [[ " $labels " == *" $label "* ]]; then
+              release_label_count=$((release_label_count + 1))
+            fi
+          done
+          if (( release_label_count != 1 )); then
+            echo "Merged pull request must have exactly one release label." >&2
+            exit 1
+          fi
+
           latest=$(git describe --tags --abbrev=0 2>/dev/null || echo "v0.0.0")
           version=${latest#v}
           IFS=. read -r major minor patch <<< "$version"

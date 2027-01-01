@@ -1,0 +1,31 @@
+name: Require release label
+
+on:
+  pull_request:
+    types: [opened, edited, labeled, unlabeled, synchronize, reopened]
+
+permissions:
+  pull-requests: read
+
+jobs:
+  release-label:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate release label
+        env:
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ' ') }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          count=0
+          for label in release:major release:minor release:patch; do
+            if [[ " $LABELS " == *" $label "* ]]; then
+              count=$((count + 1))
+            fi
+          done
+
+          if (( count != 1 )); then
+            echo "Pull requests must have exactly one release label: release:major, release:minor, or release:patch." >&2
+            exit 1
+          fi
