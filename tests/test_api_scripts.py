@@ -357,6 +357,29 @@ def test_get_scripts_write_response_content(tmp_path, script, endpoint, outfile_
     assert json.loads(outfile.read_text(encoding="utf-8")) == payload
 
 
+@pytest.mark.parametrize(
+    ("script", "endpoint"),
+    [
+        ("get-group-data.py", "/api/v3/groups/party"),
+        ("get-tasks.py", "/api/v3/tasks/user"),
+        ("get-user-data.py", "/api/v3/user"),
+    ],
+)
+def test_get_scripts_write_stdout_when_outfile_is_dash(script, endpoint):
+    payload = {"success": True, "data": {"id": "expected-content"}}
+    with ApiServer([(200, payload)]) as server:
+        result = run_script(
+            script,
+            "--outfile", "-",
+            *authenticated_arguments(server.base_url),
+        )
+
+    assert result.returncode == 0
+    assert json.loads(result.stdout) == payload
+    assert server.requests[0]["path"] == endpoint
+    assert not (REPOSITORY / "-").exists()
+
+
 def test_get_last_loggedin_timestamp_prints_content():
     timestamp = "2027-01-01T12:34:56.000Z"
     payload = {"success": True, "data": {"auth": {"timestamps": {"loggedin": timestamp}}}}
@@ -460,6 +483,23 @@ def test_party_health_check_requires_healer():
 
     assert result.returncode == 1
     assert result.stderr.strip() == "Blessing is only available to Healers"
+
+
+def test_party_health_check_reports_user_lookup_error():
+    responses = [
+        (200, {"success": True, "data": []}),
+        (401, {"success": False, "error": "NotAuthorized", "message": "Invalid credentials"}),
+    ]
+    with ApiServer(responses) as server:
+        result = run_script(
+            "party-health-check.py",
+            *authenticated_arguments(server.base_url),
+        )
+
+    assert result.returncode == 1
+    assert result.stderr.strip() == (
+        "Habitica API error: NotAuthorized: Invalid credentials"
+    )
 
 
 @pytest.mark.parametrize(

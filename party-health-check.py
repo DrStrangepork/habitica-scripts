@@ -60,6 +60,10 @@ if req.reason == 'Not Found':
 
 user_req = requests.get(args.baseurl + "user", headers=headers, timeout=10)
 user_response = user_req.json()
+if not user_req.ok or not user_response.get('success', False):
+    print(f"Habitica API error: {user_response.get('error', user_req.status_code)}: "
+          f"{user_response.get('message', user_req.reason)}", file=sys.stderr)
+    sys.exit(1)
 if user_response.get('data', {}).get('stats', {}).get('class') != "healer":
     print("Blessing is only available to Healers", file=sys.stderr)
     sys.exit(1)

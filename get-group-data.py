@@ -58,5 +58,9 @@ if req.reason == 'Not Found':
     print(f"You are not in group '{args.group_id}'")
     sys.exit(0)
 
-with args.outfile.open('w', encoding='utf-8') as outfile:
-    json.dump(req.json(), outfile, separators=(',', ':'), sort_keys=True)
+if str(args.outfile) == '-':
+    json.dump(req.json(), sys.stdout, separators=(',', ':'), sort_keys=True)
+    print()
+else:
+    with args.outfile.open('w', encoding='utf-8') as outfile:
+        json.dump(req.json(), outfile, separators=(',', ':'), sort_keys=True)

@@ -51,5 +51,9 @@ headers = {"x-api-user": args.user_id, "x-api-key": args.api_token,
            "x-client": f"{args.user_id}-habitica-scripts", "Content-Type": "application/json"}
 
 req = requests.get(args.baseurl + "user", headers=headers, timeout=10)
-with args.outfile.open('w', encoding='utf-8') as outfile:
-    json.dump(req.json(), outfile, separators=(',', ':'), sort_keys=True)
+if str(args.outfile) == '-':
+    json.dump(req.json(), sys.stdout, separators=(',', ':'), sort_keys=True)
+    print()
+else:
+    with args.outfile.open('w', encoding='utf-8') as outfile:
+        json.dump(req.json(), outfile, separators=(',', ':'), sort_keys=True)

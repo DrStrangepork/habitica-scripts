@@ -1,7 +1,9 @@
 name: Release
 
 on:
-  push:
+  workflow_run:
+    workflows: ["Tests"]
+    types: [completed]
     branches: [master]
 
 permissions:
@@ -13,23 +15,26 @@ concurrency:
 
 jobs:
   release:
+    if: github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
 
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          ref: ${{ github.event.workflow_run.head_sha }}
 
       - name: Create tag and GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
+          TESTED_SHA: ${{ github.event.workflow_run.head_sha }}
         shell: bash
         run: |
           set -euo pipefail
 
           labels=$(gh api \
             -H "Accept: application/vnd.github+json" \
-            "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}/pulls" \
+            "repos/${GITHUB_REPOSITORY}/commits/${TESTED_SHA}/pulls" \
             --jq '[.[].labels[].name] | join(" ")')
 
           release_label_count=0
@@ -59,6 +64,8 @@ jobs:
           fi
 
           next="v${major}.${minor}.${patch}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git tag -a "$next" -m "Release $next"
           git push origin "$next"
           gh release create "$next" \

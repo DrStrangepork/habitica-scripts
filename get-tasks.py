@@ -54,5 +54,9 @@ req = requests.get(args.baseurl + "tasks/user", headers=headers, timeout=10)
 if req.reason == 'Not Found':
     print("You have no Tasks")
     sys.exit(0)
-with args.outfile.open('w', encoding='utf-8') as outfile:
-    json.dump(req.json(), outfile, separators=(',', ':'), sort_keys=True)
+if str(args.outfile) == '-':
+    json.dump(req.json(), sys.stdout, separators=(',', ':'), sort_keys=True)
+    print()
+else:
+    with args.outfile.open('w', encoding='utf-8') as outfile:
+        json.dump(req.json(), outfile, separators=(',', ':'), sort_keys=True)
