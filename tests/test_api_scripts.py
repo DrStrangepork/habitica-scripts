@@ -32,8 +32,8 @@ class ApiServer:
                 self.end_headers()
                 self.wfile.write(body)
 
-            def log_message(self, _format, *args):
-                pass
+            def log_message(self, format, *args):
+                del format, args
 
         self.server = HTTPServer(("127.0.0.1", 0), Handler)
         self.thread = threading.Thread(target=self.server.serve_forever)
@@ -42,15 +42,15 @@ class ApiServer:
         self.thread.start()
         return self
 
-    def __exit__(self, *_args):
+    def __exit__(self, exc_type, exc_value, traceback):
+        del exc_type, exc_value, traceback
         self.server.shutdown()
         self.thread.join()
         self.server.server_close()
 
     @property
     def base_url(self):
-        host, port = self.server.server_address
-        return f"http://{host}:{port}"
+        return f"http://{self.server.server_name}:{self.server.server_port}"
 
 
 def run_script(script, *arguments, env=None):
