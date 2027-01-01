@@ -1,6 +1,7 @@
 # Environment
 .vscode
 .python-version
+.env
 **/__pycache__
 
 # Testing

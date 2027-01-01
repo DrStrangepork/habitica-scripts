@@ -68,6 +68,26 @@ Run the local test suite with:
 python -m pytest
 ```
 
+The test suite uses local mock API responses by default. To enable the read-only live
+Habitica test with a development account, copy the provided template:
+
+```bash
+cp .env.example .env
+```
+
+Then set `HAB_API_USER` and `HAB_API_TOKEN` in `.env`. Leave
+`RUN_LIVE_API_TESTS=true` to enable the live test:
+
+```dotenv
+HAB_API_USER=your-development-user-id
+HAB_API_TOKEN=your-development-api-token
+RUN_LIVE_API_TESTS=true
+```
+
+`.env` is ignored by Git and overrides production credentials inherited from the
+shell for this test run. Do not commit test credentials. Set
+`RUN_LIVE_API_TESTS=false` to run only the mock tests.
+
 ## Customize
 
 These scripts access your Habitica account via the [Habitica API](https://apidoc.habitica.com/), so you must get your User ID and API Token from the [API Settings](https://habitica.com/#/options/settings/api) page of your account. You can either set the environment variables `HAB_API_USER` and `HAB_API_TOKEN` to your User ID and API Token or set them via the `-u` and `-k` arguments, respectively, on the command line (only for `*.py` scripts).

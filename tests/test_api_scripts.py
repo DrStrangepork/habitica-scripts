@@ -5,14 +5,22 @@ import sys
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+from datetime import date, timedelta
+from typing import Any
 
 import pytest
+from dotenv import load_dotenv
 
 
 REPOSITORY = Path(__file__).resolve().parents[1]
-USER_ID = os.environ.get("HAB_API_USER", "00000000-0000-0000-0000-000000000000")
-API_TOKEN = os.environ.get("HAB_API_TOKEN", "11111111-1111-1111-1111-111111111111")
-HAS_LIVE_CREDENTIALS = bool(os.environ.get("HAB_API_USER") and os.environ.get("HAB_API_TOKEN"))
+load_dotenv(REPOSITORY / ".env", override=True)
+USER_ID = os.environ.get("HAB_API_USER") or "00000000-0000-0000-0000-000000000000"
+API_TOKEN = os.environ.get("HAB_API_TOKEN") or "11111111-1111-1111-1111-111111111111"
+RUN_LIVE_API_TESTS = (
+    os.environ.get("RUN_LIVE_API_TESTS") == "true"
+    and bool(os.environ.get("HAB_API_USER"))
+    and bool(os.environ.get("HAB_API_TOKEN"))
+)
 
 
 class ApiServer:
@@ -22,9 +30,17 @@ class ApiServer:
         test_server = self
 
         class Handler(BaseHTTPRequestHandler):
-            def do_GET(self):
-                test_server.requests.append((self.path, self.headers))
+            def respond(self):
                 status, payload = next(test_server.responses)
+                length = int(self.headers.get("Content-Length", "0"))
+                raw_body = self.rfile.read(length).decode() if length else ""
+                body = json.loads(raw_body) if raw_body else None
+                test_server.requests.append({
+                    "method": self.command,
+                    "path": self.path,
+                    "headers": self.headers,
+                    "body": body,
+                })
                 body = json.dumps(payload).encode()
                 self.send_response(status)
                 self.send_header("Content-Type", "application/json")
@@ -34,6 +50,11 @@ class ApiServer:
 
             def log_message(self, format, *args):
                 del format, args
+
+            do_GET = respond
+            do_POST = respond
+            do_PUT = respond
+            do_DELETE = respond
 
         self.server = HTTPServer(("127.0.0.1", 0), Handler)
         self.thread = threading.Thread(target=self.server.serve_forever)
@@ -95,8 +116,8 @@ def test_quest_status(payload, expected_output, expected_code):
     assert result.returncode == expected_code
     assert result.stdout.strip() == expected_output
     assert result.stderr == ""
-    assert server.requests[0][0] == "/api/v3/groups/party"
-    assert server.requests[0][1]["x-client"] == f"{USER_ID}-habitica-scripts"
+    assert server.requests[0]["path"] == "/api/v3/groups/party"
+    assert server.requests[0]["headers"]["x-client"] == f"{USER_ID}-habitica-scripts"
 
 
 def test_unrelated_404_is_reported_as_an_api_error():
@@ -131,7 +152,7 @@ def test_sleep_status(sleeping, expected_output):
 
     assert result.returncode == 0
     assert result.stdout.strip() == expected_output
-    assert server.requests[0][0] == "/api/v3/user"
+    assert server.requests[0]["path"] == "/api/v3/user"
 
 
 def test_api_error_does_not_raise_key_error():
@@ -150,7 +171,7 @@ def test_api_error_does_not_raise_key_error():
     assert "KeyError" not in result.stderr
 
 
-@pytest.mark.skipif(not HAS_LIVE_CREDENTIALS, reason="Habitica repository secrets are unavailable")
+@pytest.mark.skipif(not RUN_LIVE_API_TESTS, reason="live API testing is not enabled")
 def test_live_sleep_status():
     result = run_script("am-i-sleeping.py")
 
@@ -182,6 +203,336 @@ def test_task_delete_uses_authenticated_v3_path(tmp_path):
     assert result.returncode == 0
     assert f"x-client: {USER_ID}-habitica-scripts" in result.stdout
     assert "https://habitica.com/api/v3/tasks/task-id" in result.stdout
+
+
+def test_30_day_creates_daily_and_all_scheduled_todos():
+    responses = [(200, {"id": str(index), "text": "created", "type": "task"})
+                 for index in range(31)]
+    with ApiServer(responses) as server:
+        result = run_script("30-day.py", *authenticated_arguments(server.base_url))
+
+    assert result.returncode == 0
+    assert len(server.requests) == 31
+    assert all(request["path"] == "/api/v3/tasks/user" for request in server.requests)
+    daily = server.requests[0]["body"]
+    assert daily["type"] == "daily"
+    assert daily["text"] == "30-Day Ab/Squat Challenge"
+    todo_bodies = [request["body"] for request in server.requests[1:]]
+    assert all(body["type"] == "todo" for body in todo_bodies)
+    assert {body["text"].split()[-1] for body in todo_bodies} == {
+        f"{day:02}" for day in range(1, 31)
+    }
+
+
+def test_autoforward_missed_dailys_updates_only_eligible_task():
+    today_index = date.today().isoweekday() % 7
+    day_names = ("su", "m", "t", "w", "th", "f", "s")
+    today = day_names[today_index]
+    yesterday = day_names[today_index - 1]
+    eligible: dict[str, Any] = {
+        "id": "eligible",
+        "text": "Exercise",
+        "tags": ["tag-id"],
+        "repeat": {name: False for name in day_names},
+        "streak": 0,
+    }
+    eligible["repeat"][yesterday] = True
+    already_due_today = {
+        **eligible,
+        "id": "today",
+        "repeat": {**eligible["repeat"], today: True},
+    }
+    responses = [
+        (200, {"success": True, "data": [{"id": "tag-id", "name": "auto-forward"}]}),
+        (200, {"success": True, "data": {"preferences": {"sleep": False}}}),
+        (200, {"success": True, "data": [eligible, already_due_today]}),
+        (200, {"success": True}),
+    ]
+    with ApiServer(responses) as server:
+        result = run_script(
+            "autoforward-missed-dailys.py",
+            *authenticated_arguments(server.base_url),
+        )
+
+    assert result.returncode == 0
+    mutations = [request for request in server.requests if request["method"] == "PUT"]
+    assert [request["path"] for request in mutations] == ["/api/v3/tasks/eligible"]
+    assert mutations[0]["body"]["repeat"][today] is True
+    assert mutations[0]["body"]["text"] == "Exercise AUTO-FORWARDED"
+
+
+def test_cast_party_skills_casts_requested_class_skills():
+    responses = [
+        (200, {"success": True, "data": {"stats": {"class": "mage"}}}),
+        (200, {"success": True}),
+        (200, {"success": True}),
+    ]
+    with ApiServer(responses) as server:
+        result = run_script(
+            "cast-party-skills.py",
+            "--cast", "all",
+            *authenticated_arguments(server.base_url),
+        )
+
+    assert result.returncode == 0
+    assert [(request["method"], request["path"]) for request in server.requests] == [
+        ("GET", "/api/v3/user"),
+        ("POST", "/api/v3/user/class/cast/earth"),
+        ("POST", "/api/v3/user/class/cast/mpheal"),
+    ]
+
+
+def test_cast_party_spells_with_equip_casts_and_equip_for_quest():
+    equipped = {
+        "armor": "armor_old",
+        "head": "head_old",
+        "shield": "shield_old",
+        "weapon": "weapon_old",
+    }
+    responses = [
+        (200, {"success": True, "data": {"items": {"gear": {"equipped": equipped}}}}),
+        *[(200, {"success": True, "data": {"gear": {"equipped": equipped}}})
+          for _ in range(17)],
+    ]
+    with ApiServer(responses) as server:
+        result = run_script(
+            "cast-party-spells-with-equip.py",
+            "--cast", "blessing",
+            *authenticated_arguments(server.base_url),
+        )
+
+    assert result.returncode == 0
+    paths = [request["path"] for request in server.requests]
+    assert "/api/v3/user/class/cast/healAll" in paths
+    assert paths[-4:] == [
+        "/api/v3/user/equip/equipped/armor_special_2",
+        "/api/v3/user/equip/equipped/head_special_2",
+        "/api/v3/user/equip/equipped/shield_special_goldenknight",
+        "/api/v3/user/equip/equipped/weapon_special_2",
+    ]
+
+
+def test_feed_pets_feeds_matching_pet_but_not_existing_mount():
+    items = {
+        "food": {"Meat": 1},
+        "pets": {"Wolf-Base": 5, "Tiger-Base": 10},
+        "mounts": {"Wolf-Base": True},
+    }
+    responses = [
+        (200, {"success": True, "data": {"items": items}}),
+        (200, {"success": True, "data": 0, "message": "Tiger became a mount"}),
+    ]
+    with ApiServer(responses) as server:
+        result = run_script(
+            "feed-pets.py", *authenticated_arguments(server.base_url)
+        )
+
+    assert result.returncode == 0
+    assert [(request["method"], request["path"]) for request in server.requests] == [
+        ("GET", "/api/v3/user"),
+        ("POST", "/api/v3/user/feed/Tiger-Base/Meat"),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("script", "endpoint", "outfile_option"),
+    [
+        ("get-group-data.py", "/api/v3/groups/party", "--outfile"),
+        ("get-tasks.py", "/api/v3/tasks/user", "--outfile"),
+        ("get-user-data.py", "/api/v3/user", "--outfile"),
+    ],
+)
+def test_get_scripts_write_response_content(tmp_path, script, endpoint, outfile_option):
+    payload = {"success": True, "data": {"id": "expected-content"}}
+    outfile = tmp_path / "output.json"
+    with ApiServer([(200, payload)]) as server:
+        result = run_script(
+            script,
+            outfile_option, str(outfile),
+            *authenticated_arguments(server.base_url),
+        )
+
+    assert result.returncode == 0
+    assert server.requests[0]["path"] == endpoint
+    assert json.loads(outfile.read_text(encoding="utf-8")) == payload
+
+
+def test_get_last_loggedin_timestamp_prints_content():
+    timestamp = "2027-01-01T12:34:56.000Z"
+    payload = {"success": True, "data": {"auth": {"timestamps": {"loggedin": timestamp}}}}
+    with ApiServer([(200, payload)]) as server:
+        result = run_script(
+            "get-last-loggedin-timestamp.py",
+            *authenticated_arguments(server.base_url),
+        )
+
+    assert result.returncode == 0
+    assert result.stdout.strip() == timestamp
+    assert server.requests[0]["path"] == "/api/v3/user"
+
+
+@pytest.mark.parametrize("sleeping", [True, False])
+def test_go_to_sleep_only_posts_when_awake(sleeping):
+    responses = [
+        (200, {"success": True, "data": {"preferences": {"sleep": sleeping}}}),
+        (200, {"success": True}),
+    ]
+    if sleeping:
+        responses.pop()
+    with ApiServer(responses) as server:
+        result = run_script(
+            "go-to-sleep.py", *authenticated_arguments(server.base_url)
+        )
+
+    assert result.returncode == 0
+    assert [request["method"] for request in server.requests] == (
+        ["GET"] if sleeping else ["GET", "POST"]
+    )
+    assert result.stdout.strip() == (
+        "Already sleeping" if sleeping else "Now sleeping at the Inn"
+    )
+
+
+def test_habitica_backup_appends_export(tmp_path):
+    database = tmp_path / "backup.json"
+    database.write_text('[{"existing":true}]', encoding="utf-8")
+    export = {"auth": {"local": {"username": "test"}}}
+    with ApiServer([(200, export)]) as server:
+        result = run_script(
+            "habitica-backup.py",
+            "--database", str(database),
+            *authenticated_arguments(server.base_url),
+        )
+
+    assert result.returncode == 0
+    records = json.loads(database.read_text(encoding="utf-8"))
+    assert records[0] == {"existing": True}
+    assert list(records[1].values()) == [export]
+    assert server.requests[0]["path"] == "/export/userdata.json"
+
+
+def test_party_health_check_casts_blessing_until_healthy(tmp_path):
+    cast_marker = tmp_path / "cast-marker"
+    cast_script = tmp_path / "cast-party-spells.py"
+    cast_script.write_text(
+        "#!/usr/bin/env bash\nprintf '%s\\n' \"$*\" > \"$CAST_MARKER\"\n",
+        encoding="utf-8",
+    )
+    cast_script.chmod(0o755)
+    responses = [
+        (200, {"success": True, "data": [{"id": "member-id", "profile": {"name": "Member"}}]}),
+        (200, {"success": True, "data": {"stats": {"hp": 20}}}),
+        (200, {"success": True, "data": {"stats": {"hp": 35}}}),
+    ]
+    env = os.environ.copy()
+    env.update({"PATH": f"{tmp_path}:{env['PATH']}", "CAST_MARKER": str(cast_marker)})
+    with ApiServer(responses) as server:
+        result = run_script(
+            "party-health-check.py",
+            *authenticated_arguments(server.base_url),
+            env=env,
+        )
+
+    assert result.returncode == 0
+    assert cast_marker.is_file()
+    assert "-c blessing" in cast_marker.read_text(encoding="utf-8")
+    assert [request["path"] for request in server.requests] == [
+        "/api/v3/groups/party/members",
+        "/api/v3/members/member-id",
+        "/api/v3/members/member-id",
+    ]
+
+
+def test_push_todos_orders_and_moves_due_tasks():
+    today = date.today()
+    due_tasks = [
+        {
+            "id": "older-high-value",
+            "text": "Older",
+            "date": f"{today - timedelta(days=2)}T12:00:00.000Z",
+            "value": 5,
+        },
+        {
+            "id": "today-low-value",
+            "text": "Today",
+            "date": f"{today}T12:00:00.000Z",
+            "value": 1,
+        },
+        {"id": "no-date", "text": "Undated", "date": None, "value": 10},
+    ]
+    responses = [
+        (200, {"success": True, "data": due_tasks}),
+        (200, {"success": True}),
+        (200, {"success": True}),
+    ]
+    with ApiServer(responses) as server:
+        result = run_script(
+            "push-todos-with-duedates-to-top.py",
+            *authenticated_arguments(server.base_url),
+        )
+
+    assert result.returncode == 0
+    assert [request["path"] for request in server.requests[1:]] == [
+        "/api/v3/tasks/today-low-value/move/to/0",
+        "/api/v3/tasks/older-high-value/move/to/0",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("script", "stat", "option"),
+    [
+        ("refill-health.py", "hp", "--hp"),
+        ("refill-mana.py", "mp", "--mp"),
+    ],
+)
+def test_refill_scripts_update_only_below_threshold(script, stat, option):
+    responses = [
+        (200, {"success": True, "data": {"stats": {stat: 10}}}),
+        (200, {"success": True}),
+    ]
+    with ApiServer(responses) as server:
+        result = run_script(
+            script,
+            option, "20",
+            "--multiplier", "2",
+            *authenticated_arguments(server.base_url),
+        )
+
+    assert result.returncode == 0
+    assert [(request["method"], request["path"]) for request in server.requests] == [
+        ("GET", "/api/v3/user"),
+        ("PUT", "/api/v3/user"),
+    ]
+    assert server.requests[1]["body"] == {f"stats.{stat}": 20}
+
+
+def test_set_global_attribute_training_updates_every_task():
+    responses = [
+        (200, {"success": True, "data": [{"id": "one"}, {"id": "two"}]}),
+        (200, {"success": True}),
+        (200, {"success": True}),
+    ]
+    with ApiServer(responses) as server:
+        result = run_script(
+            "set-global-attribute-training.py",
+            "--attribute", "int",
+            *authenticated_arguments(server.base_url),
+        )
+
+    assert result.returncode == 0
+    updates = server.requests[1:]
+    assert [request["path"] for request in updates] == [
+        "/api/v3/tasks/one",
+        "/api/v3/tasks/two",
+    ]
+    assert all(request["body"] == {"attribute": "int"} for request in updates)
+
+
+def test_party_quest_status_documents_its_unimplemented_state():
+    source = (REPOSITORY / "party-quest-status.py").read_text(encoding="utf-8")
+
+    with pytest.raises(SyntaxError):
+        compile(source, "party-quest-status.py", "exec")
 
 
 @pytest.mark.parametrize(
