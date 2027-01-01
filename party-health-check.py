@@ -75,12 +75,13 @@ if user_response.get('data', {}).get('stats', {}).get('class') != "healer":
 
 for member in party_response['data']:
     mem_req = requests.get(args.baseurl + "members/" + member['id'], headers=headers, timeout=10)
-    if args.verbose or (not args.quiet and mem_req.json()['data']['stats']['hp'] < args.hp):
+    member_hp = mem_req.json().get('data', {}).get('stats', {}).get('hp', 0)
+    if args.verbose or (not args.quiet and member_hp < args.hp):
         try:
-            print(f"{member['profile']['name']}: {mem_req.json()['data']['stats']['hp']}")
+            print(f"{member['profile']['name']}: {member_hp}")
         except UnicodeEncodeError:
-            print(f"{member['id']}: {mem_req.json()['data']['stats']['hp']}")
-    while mem_req.json()['data']['stats']['hp'] < args.hp:
+            print(f"{member['id']}: {member_hp}")
+    while mem_req.json().get('data', {}).get('stats', {}).get('hp', 0) < args.hp:
         cast_req = requests.post(
             args.baseurl + "user/class/cast/healAll",
             headers=headers,
@@ -93,4 +94,4 @@ for member in party_response['data']:
             sys.exit(1)
         mem_req = requests.get(args.baseurl + "members/" + member['id'], headers=headers, timeout=10)
         if not args.quiet:
-            print(f"{member['profile']['name']}: {mem_req.json()['data']['stats']['hp']}")
+            print(f"{member['profile']['name']}: {mem_req.json().get('data', {}).get('stats', {}).get('hp', 0)}")

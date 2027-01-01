@@ -72,11 +72,12 @@ today = six.text_type(time.strftime("%Y-%m-%d"))
 todos_with_duedates = []
 
 req = requests.get(args.baseurl + "tasks/user?type=todos", headers=headers, timeout=10)
-if req.reason == 'Not Found':
+api_response = req.json()
+if req.reason == 'Not Found' or not api_response.get('success', True):
     print("You have no To-Dos")
     sys.exit(0)
 
-for todo in [t for t in req.json()['data'] if ('date' in t and t['date'])]:
+for todo in [t for t in api_response.get('data', []) if ('date' in t and t['date'])]:
     todo['local_date'] = convert_to_local_time(todo['date'])
     if ((args.future and todo['local_date'] > today)     # pylint: disable=too-many-boolean-expressions
             or (args.today and todo['local_date'] == today)

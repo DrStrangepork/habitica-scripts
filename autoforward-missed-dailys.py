@@ -58,10 +58,11 @@ headers = {"x-api-user": args.user_id, "x-api-key": args.api_token,
 
 # Get auto-forward tag id
 req = requests.get(args.baseurl + "tags", headers=headers, timeout=10)
-if req.reason == 'Not Found':
+api_response = req.json()
+if req.reason == 'Not Found' or not api_response.get('success', True):
     print("You have no tags")
     sys.exit(0)
-tag = [x for x in req.json()['data'] if x.get('name', None) == args.tag]
+tag = [x for x in api_response.get('data', []) if x.get('name', None) == args.tag]
 if not tag:
     print(f"Auto-forward tag '{args.tag}' not found")
     sys.exit(1)
@@ -70,7 +71,13 @@ if args.verbose: print(f'tag: {tag[0]}')
 
 # Abort if you are resting at the inn
 req = requests.get(args.baseurl + "user", headers=headers, timeout=10)
-if req.json()['data']['preferences']['sleep']:
+user_response = req.json()
+if not req.ok or not user_response.get('success', False):
+    print(f"Habitica API error: {user_response.get('error', req.status_code)}: "
+          f"{user_response.get('message', req.reason)}", file=sys.stderr)
+    sys.exit(1)
+
+if user_response.get('data', {}).get('preferences', {}).get('sleep', False):
     print("Resting in the Inn, auto-forwarding cancelled")
     sys.exit()
 
@@ -85,7 +92,7 @@ if req.reason == 'Not Found':
     print("You have no Dailys")
     sys.exit(0)
 
-dailys_to_forward = [x for x in req.json()['data'] if tag_id in x['tags'] and x['repeat'][yesterday] and x['streak'] == 0 and not x['repeat'][today]]
+dailys_to_forward = [x for x in req.json().get('data', []) if tag_id in x['tags'] and x['repeat'][yesterday] and x['streak'] == 0 and not x['repeat'][today]]
 if not dailys_to_forward and args.verbose:
     print("No dailys to forward")
     sys.exit()

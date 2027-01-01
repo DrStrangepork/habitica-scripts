@@ -652,3 +652,147 @@ def test_script_help_succeeds(script):
 
     assert result.returncode == 0, result.stderr
     assert "usage:" in result.stdout.lower()
+
+
+@pytest.mark.parametrize(
+    ("script", "stat", "option"),
+    [
+        ("refill-health.py", "hp", "--hp"),
+        ("refill-mana.py", "mp", "--mp"),
+    ],
+)
+def test_refill_scripts_handle_api_error_without_data_key(script, stat, option):
+    """Test that refill scripts handle API errors gracefully without KeyError."""
+    responses = [
+        (400, {"success": False, "error": "BadRequest", "message": "Invalid request"}),
+    ]
+    with ApiServer(responses) as server:
+        result = run_script(
+            script,
+            option, "20",
+            "--multiplier", "2",
+            *authenticated_arguments(server.base_url),
+        )
+
+    assert result.returncode == 1
+    assert "KeyError" not in result.stderr
+
+
+def test_cast_party_skills_handles_api_error_without_data_key():
+    """Test that cast-party-skills handles API errors gracefully without KeyError."""
+    responses = [
+        (400, {"success": False, "error": "BadRequest", "message": "Invalid request"}),
+    ]
+    with ApiServer(responses) as server:
+        result = run_script(
+            "cast-party-skills.py",
+            "--cast", "all",
+            *authenticated_arguments(server.base_url),
+        )
+
+    assert result.returncode == 1
+    assert "KeyError" not in result.stderr
+
+
+def test_feed_pets_handles_api_error_without_data_key():
+    """Test that feed-pets handles API errors gracefully without KeyError."""
+    responses = [
+        (400, {"success": False, "error": "BadRequest", "message": "Invalid request"}),
+    ]
+    with ApiServer(responses) as server:
+        result = run_script(
+            "feed-pets.py",
+            *authenticated_arguments(server.base_url),
+        )
+
+    assert result.returncode == 1
+    assert "KeyError" not in result.stderr
+
+
+def test_push_todos_handles_api_error_without_data_key():
+    """Test that push-todos handles API errors gracefully without KeyError."""
+    responses = [
+        (200, {"success": False, "error": "BadRequest", "message": "Invalid request"}),
+    ]
+    with ApiServer(responses) as server:
+        result = run_script(
+            "push-todos-with-duedates-to-top.py",
+            *authenticated_arguments(server.base_url),
+        )
+
+    assert "KeyError" not in result.stderr
+
+
+def test_set_global_attribute_training_handles_api_error_without_data_key():
+    """Test that set-global-attribute-training handles API errors gracefully without KeyError."""
+    responses = [
+        (200, {"success": False, "error": "BadRequest", "message": "Invalid request"}),
+    ]
+    with ApiServer(responses) as server:
+        result = run_script(
+            "set-global-attribute-training.py",
+            "--attribute", "int",
+            *authenticated_arguments(server.base_url),
+        )
+
+    assert "KeyError" not in result.stderr
+
+
+def test_cast_party_spells_with_equip_handles_api_error_without_data_key():
+    """Test that cast-party-spells-with-equip handles API errors gracefully without KeyError."""
+    responses = [
+        (400, {"success": False, "error": "BadRequest", "message": "Invalid request"}),
+    ]
+    with ApiServer(responses) as server:
+        result = run_script(
+            "cast-party-spells-with-equip.py",
+            "--cast", "blessing",
+            *authenticated_arguments(server.base_url),
+        )
+
+    assert result.returncode == 1
+    assert "KeyError" not in result.stderr
+
+
+def test_get_last_loggedin_timestamp_handles_api_error_without_data_key():
+    """Test that get-last-loggedin-timestamp handles API errors gracefully without KeyError."""
+    responses = [
+        (400, {"success": False, "error": "BadRequest", "message": "Invalid request"}),
+    ]
+    with ApiServer(responses) as server:
+        result = run_script(
+            "get-last-loggedin-timestamp.py",
+            *authenticated_arguments(server.base_url),
+        )
+
+    assert result.returncode == 1
+    assert "KeyError" not in result.stderr
+
+
+def test_go_to_sleep_handles_api_error_without_data_key():
+    """Test that go-to-sleep handles API errors gracefully without KeyError."""
+    responses = [
+        (400, {"success": False, "error": "BadRequest", "message": "Invalid request"}),
+    ]
+    with ApiServer(responses) as server:
+        result = run_script(
+            "go-to-sleep.py",
+            *authenticated_arguments(server.base_url),
+        )
+
+    assert result.returncode == 1
+    assert "KeyError" not in result.stderr
+
+
+def test_autoforward_missed_dailys_handles_api_error_without_data_key():
+    """Test that autoforward-missed-dailys handles API errors gracefully without KeyError."""
+    responses = [
+        (200, {"success": False, "error": "BadRequest", "message": "Invalid request"}),
+    ]
+    with ApiServer(responses) as server:
+        result = run_script(
+            "autoforward-missed-dailys.py",
+            *authenticated_arguments(server.base_url),
+        )
+
+    assert "KeyError" not in result.stderr

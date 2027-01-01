@@ -58,8 +58,15 @@ headers = {"x-api-user": args.user_id, "x-api-key": args.api_token,
            "x-client": f"{args.user_id}-habitica-scripts", "Content-Type": "application/json"}
 
 req = requests.get(args.baseurl + "user", headers=headers, timeout=10)
+api_response = req.json()
+if not req.ok or not api_response.get('success', False):
+    print(f"Habitica API error: {api_response.get('error', req.status_code)}: "
+          f"{api_response.get('message', req.reason)}", file=sys.stderr)
+    sys.exit(1)
 
-if req.json()['data']['stats']['class'] == "mage":
+user_class = api_response.get('data', {}).get('stats', {}).get('class', '')
+
+if user_class == "mage":
     if args.cast not in ("all", "both", "earth", "earthquake", "mpheal", "etherealsurge"):
         print("Skill requested not available in character class")
         sys.exit(1)
@@ -69,7 +76,7 @@ if req.json()['data']['stats']['class'] == "mage":
     # Ethereal Surge
     if args.cast in ("all", "both", "mpheal", "etherealsurge"):
         skill = requests.post(args.baseurl + "user/class/cast/mpheal", headers=headers, timeout=10)
-elif req.json()['data']['stats']['class'] == "warrior":
+elif user_class == "warrior":
     if args.cast not in ("all", "both", "intimidate", "intimidatinggaze", "presence", "valorousPresence"):
         print("Skill requested not available in character class")
         sys.exit(1)
@@ -79,14 +86,14 @@ elif req.json()['data']['stats']['class'] == "warrior":
     # Valorous Presence
     if args.cast in ("all", "both", "presence", "valorousPresence"):
         skill = requests.post(args.baseurl + "user/class/cast/valorousPresence", headers=headers, timeout=10)
-elif req.json()['data']['stats']['class'] == "rogue":
+elif user_class == "rogue":
     if args.cast not in ("all", "both", "tools", "toolsOfTrade", "toolsofthetrade"):
         print("Skill requested not available in character class")
         sys.exit(1)
     # Tools of the Trade
     if args.cast in ("all", "both", "tools", "toolsOfTrade", "toolsofthetrade"):
         skill = requests.post(args.baseurl + "user/class/cast/toolsOfTrade", headers=headers, timeout=10)
-elif req.json()['data']['stats']['class'] == "healer":
+elif user_class == "healer":
     if args.cast not in ("all", "both", "protect", "protectAura", "protectiveaura", "blessing", "healAll"):
         print("Skill requested not available in character class")
         sys.exit(1)

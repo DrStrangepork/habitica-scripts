@@ -99,22 +99,28 @@ if args.bossquest:
 
 # First record what you're already wearing
 req = requests.get(args.baseurl + "user", headers=headers, timeout=10)
+api_response = req.json()
+if not req.ok or not api_response.get('success', False):
+    print(f"Habitica API error: {api_response.get('error', req.status_code)}: "
+          f"{api_response.get('message', req.reason)}", file=sys.stderr)
+    sys.exit(1)
+
 # If you "equip" what you're already wearing, you unequip it
-unequip(req.json()['data']['items']['gear']['equipped'])
+unequip(api_response.get('data', {}).get('items', {}).get('gear', {}).get('equipped', {}))
 
 # Protective Aura
 if args.cast in ("all", "both", "protect", "protectAura", "protectiveaura"):
     for _, v in aura.items():
         req = requests.post(args.baseurl + f'user/equip/equipped/{v}', headers=headers, timeout=10)
     spell = requests.post(args.baseurl + "user/class/cast/protectAura", headers=headers, timeout=10)
-    unequip(req.json()['data']['gear']['equipped'])
+    unequip(req.json().get('data', {}).get('gear', {}).get('equipped', {}))
 
 # Blessing
 if args.cast in ("all", "both", "blessing", "healAll"):
     for _, v in blessing.items():
         req = requests.post(args.baseurl + f'user/equip/equipped/{v}', headers=headers, timeout=10)
     spell = requests.post(args.baseurl + "user/class/cast/healAll", headers=headers, timeout=10)
-    unequip(req.json()['data']['gear']['equipped'])
+    unequip(req.json().get('data', {}).get('gear', {}).get('equipped', {}))
 
 # Equip for quest
 for _, v in quest.items():

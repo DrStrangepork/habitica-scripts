@@ -57,10 +57,11 @@ new_attr = {"attribute": args.attribute}
 
 # Get tasks
 req = requests.get(args.baseurl + "tasks/user", headers=headers, timeout=10)
-if req.reason == 'Not Found':
+api_response = req.json()
+if req.reason == 'Not Found' or not api_response.get('success', True):
     print("You have no Tasks")
     sys.exit(0)
 
 # Update tasks
-for task in req.json()['data']:
+for task in api_response.get('data', []):
     update_req = requests.put(args.baseurl + "tasks/" + task['id'], headers=headers, timeout=10, data=json.dumps(new_attr))
