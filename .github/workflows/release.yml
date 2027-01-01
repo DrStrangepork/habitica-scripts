@@ -1,0 +1,49 @@
+name: Release
+
+on:
+  pull_request:
+    types: [closed]
+    branches: [master]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    if: github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Create tag and GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ' ') }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          latest=$(git describe --tags --abbrev=0 2>/dev/null || echo "v0.0.0")
+          version=${latest#v}
+          IFS=. read -r major minor patch <<< "$version"
+
+          if [[ " $LABELS " == *" release:major "* ]]; then
+            major=$((major + 1))
+            minor=0
+            patch=0
+          elif [[ " $LABELS " == *" release:minor "* ]]; then
+            minor=$((minor + 1))
+            patch=0
+          else
+            patch=$((patch + 1))
+          fi
+
+          next="v${major}.${minor}.${patch}"
+          git tag -a "$next" -m "Release $next"
+          git push origin "$next"
+          gh release create "$next" \
+            --generate-notes \
+            --verify-tag
