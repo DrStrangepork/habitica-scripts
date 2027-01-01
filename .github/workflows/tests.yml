@@ -29,4 +29,6 @@ jobs:
 
       - name: Set up test environment
         run: python -m pip install -r requirements-dev.txt
-      - run: python -m pytest
+
+      - name: Run tests
+        run: python -m pytest

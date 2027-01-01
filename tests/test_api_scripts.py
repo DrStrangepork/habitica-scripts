@@ -411,36 +411,79 @@ def test_habitica_backup_appends_export(tmp_path):
     assert server.requests[0]["path"] == "/export/userdata.json"
 
 
-def test_party_health_check_casts_blessing_until_healthy(tmp_path):
-    cast_marker = tmp_path / "cast-marker"
-    cast_script = tmp_path / "cast-party-spells.py"
-    cast_script.write_text(
-        "#!/usr/bin/env bash\nprintf '%s\\n' \"$*\" > \"$CAST_MARKER\"\n",
-        encoding="utf-8",
-    )
-    cast_script.chmod(0o755)
+def test_party_health_check_casts_blessing_until_healthy():
     responses = [
         (200, {"success": True, "data": [{"id": "member-id", "profile": {"name": "Member"}}]}),
+        (200, {"success": True, "data": {"stats": {"class": "healer"}}}),
         (200, {"success": True, "data": {"stats": {"hp": 20}}}),
+        (200, {"success": True}),
         (200, {"success": True, "data": {"stats": {"hp": 35}}}),
     ]
-    env = os.environ.copy()
-    env.update({"PATH": f"{tmp_path}:{env['PATH']}", "CAST_MARKER": str(cast_marker)})
     with ApiServer(responses) as server:
         result = run_script(
             "party-health-check.py",
             *authenticated_arguments(server.base_url),
-            env=env,
         )
 
     assert result.returncode == 0
-    assert cast_marker.is_file()
-    assert "-c blessing" in cast_marker.read_text(encoding="utf-8")
-    assert [request["path"] for request in server.requests] == [
-        "/api/v3/groups/party/members",
-        "/api/v3/members/member-id",
-        "/api/v3/members/member-id",
+    assert [(request["method"], request["path"]) for request in server.requests] == [
+        ("GET", "/api/v3/groups/party/members"),
+        ("GET", "/api/v3/user"),
+        ("GET", "/api/v3/members/member-id"),
+        ("POST", "/api/v3/user/class/cast/healAll"),
+        ("GET", "/api/v3/members/member-id"),
     ]
+
+
+def test_party_health_check_reports_not_in_party():
+    with ApiServer([(404, {"success": False, "error": "NotFound"})]) as server:
+        result = run_script(
+            "party-health-check.py",
+            *authenticated_arguments(server.base_url),
+        )
+
+    assert result.returncode == 0
+    assert result.stdout.strip() == "You are not in a party"
+    assert len(server.requests) == 1
+
+
+def test_party_health_check_requires_healer():
+    responses = [
+        (200, {"success": True, "data": []}),
+        (200, {"success": True, "data": {"stats": {"class": "warrior"}}}),
+    ]
+    with ApiServer(responses) as server:
+        result = run_script(
+            "party-health-check.py",
+            *authenticated_arguments(server.base_url),
+        )
+
+    assert result.returncode == 1
+    assert result.stderr.strip() == "Blessing is only available to Healers"
+
+
+@pytest.mark.parametrize(
+    ("error", "message"),
+    [
+        ("NotEnoughMana", "Not enough mana"),
+        ("NotAuthorized", "You do not have access to this skill"),
+    ],
+)
+def test_party_health_check_reports_cast_failures(error, message):
+    responses = [
+        (200, {"success": True, "data": [{"id": "member-id", "profile": {"name": "Member"}}]}),
+        (200, {"success": True, "data": {"stats": {"class": "healer"}}}),
+        (200, {"success": True, "data": {"stats": {"hp": 20}}}),
+        (400, {"success": False, "error": error, "message": message}),
+    ]
+    with ApiServer(responses) as server:
+        result = run_script(
+            "party-health-check.py",
+            *authenticated_arguments(server.base_url),
+        )
+
+    assert result.returncode == 1
+    assert result.stderr.strip() == f"Habitica API error: {error}: {message}"
 
 
 def test_push_todos_orders_and_moves_due_tasks():
