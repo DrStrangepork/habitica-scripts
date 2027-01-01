@@ -42,11 +42,12 @@ except KeyError:
     sys.exit(1)
 
 
-headers = {"x-api-user": args.user_id, "x-api-key": args.api_token, "Content-Type": "application/json"}
+headers = {"x-api-user": args.user_id, "x-api-key": args.api_token,
+           "x-client": f"{args.user_id}-habitica-scripts", "Content-Type": "application/json"}
 
 req = requests.get(args.baseurl + "user", headers=headers, timeout=10)
 if req.json()['data']['preferences']['sleep']:
     print("Already sleeping")
 else:
     req = requests.post(args.baseurl + "user/sleep", headers=headers, timeout=10)
-    print("Now slepping at the Inn")
+    print("Now sleeping at the Inn")

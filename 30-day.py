@@ -45,7 +45,8 @@ except KeyError:
     sys.exit(1)
 
 
-headers = {"x-api-user": args.user_id, "x-api-key": args.api_token, "Content-Type": "application/json"}
+headers = {"x-api-user": args.user_id, "x-api-key": args.api_token,
+           "x-client": f"{args.user_id}-habitica-scripts", "Content-Type": "application/json"}
 schedule = [
     {"day": "01", "notes": "Crunches 10\nSit-ups 10\nSquats 25"}, {"day": "02", "notes": "Crunches 15\nSit-ups 20\nSquats 30"},
     {"day": "03", "notes": "Crunches 20\nSit-ups 5\nSquats 35"},  {"day": "04", "notes": "Crunches 25\nSit-ups 10\nSquats 40"},

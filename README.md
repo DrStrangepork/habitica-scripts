@@ -18,7 +18,7 @@ Miscellaneous scripts for [Habitica](http://habitica.com)
   - Based on a specific tag, if a daily is missed, it will be added to the current day's dailys
   - For use with non-daily dailys, e.g. dailys that repeat every Monday
 - cast-party-skills.py
-  - Cast party skills (supercedes former cast-party-spells.py script)
+  - Cast party skills (supersedes former cast-party-spells.py script)
 - cast-party-spells-with-equip.py (formerly cast-party-spells.py)
   - Template for equipping a special set of armor to improve stats before casting party spells during a quest. The script is set to the ideal settings for my current avatar (lvl 69 Healer) - first, equip gear for peak CON then cast Protective Aura; second, equip gear for peak CON/INT then cast Blessing; finally, equip gear for peak STR to quest - but you can change it to what best suits your situation.
 - feed-pets.py
@@ -53,22 +53,54 @@ Miscellaneous scripts for [Habitica](http://habitica.com)
 - Install [Python 3](https://www.python.org/downloads/) and (possibly) [pip](https://pip.pypa.io/en/stable/installing/#do-i-need-to-install-pip)
 - Clone the repo
   - `git clone https://github.com/DrStrangepork/habitica-scripts.git`
-- Install pip packages
-  - `pip install -r requirements.txt`
+- Create and activate a Python virtual environment, then install the required packages:
+
+```bash
+python3 -m venv ~/.venvs/personal
+source ~/.venvs/personal/bin/activate
+python -m pip install --upgrade pip setuptools
+python -m pip install -r requirements-dev.txt
+```
+
+Run the local test suite with:
+
+```bash
+python -m pytest
+```
+
+The test suite uses local mock API responses by default. To enable the read-only live
+Habitica test with a development account, copy the provided template:
+
+```bash
+cp .env.example .env
+```
+
+Then set `HAB_API_USER` and `HAB_API_TOKEN` in `.env`. Leave
+`RUN_LIVE_API_TESTS=true` to enable the live test:
+
+```dotenv
+HAB_API_USER=your-development-user-id
+HAB_API_TOKEN=your-development-api-token
+RUN_LIVE_API_TESTS=true
+```
+
+`.env` is ignored by Git and overrides production credentials inherited from the
+shell for this test run. Do not commit test credentials. Set
+`RUN_LIVE_API_TESTS=false` to run only the mock tests.
 
 ## Customize
 
-These scripts access your Habitica account via the [Habitica API](https://habitica.com/apidoc/), so you must get your User ID and API Token from the [API Settings](https://habitica.com/#/options/settings/api) page of your account. You can either set the environment variables `HAB_API_USER` and `HAB_API_TOKEN` to your User ID and API Token or set them via the `-u` and `-k` arguments, respectively, on the command line (only for `*.py` scripts).
+These scripts access your Habitica account via the [Habitica API](https://apidoc.habitica.com/), so you must get your User ID and API Token from the [API Settings](https://habitica.com/#/options/settings/api) page of your account. You can either set the environment variables `HAB_API_USER` and `HAB_API_TOKEN` to your User ID and API Token or set them via the `-u` and `-k` arguments, respectively, on the command line (only for `*.py` scripts).
 
 ## shell/curl example
 
 - To delete all unfinished todo's within a 30-day challenge:
 
 ```bash
-for id in $(curl -H "x-api-key: $HAB_API_TOKEN" -H "x-api-user: $HAB_API_USER" -H "Content-Type:application/json" https://habitica.com/api/v3/tasks/user | \
+for id in $(curl -H "x-api-key: $HAB_API_TOKEN" -H "x-api-user: $HAB_API_USER" -H "x-client: $HAB_API_USER-habitica-scripts" -H "Content-Type:application/json" https://habitica.com/api/v3/tasks/user | \
     jq -r '.[] | select(.type == "todo") | select(.text | startswith("30-Day Ab/Squat Challenge")) | select(.completed == false) | .id' | \
     sed 's/\\r//g'); do
-  task-delete.sh $id
+  ./task-delete.sh "$id"
 done
 ```
 

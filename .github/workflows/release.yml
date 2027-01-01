@@ -1,0 +1,71 @@
+name: Release
+
+on:
+  workflow_run:
+    workflows: ["Tests"]
+    types: [completed]
+    branches: [master]
+
+permissions:
+  contents: write
+  pull-requests: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'master'
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.workflow_run.head_sha }}
+
+      - name: Create tag and GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TESTED_SHA: ${{ github.event.workflow_run.head_sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          release_label=$(gh api \
+            -H "Accept: application/vnd.github+json" \
+            "repos/${GITHUB_REPOSITORY}/commits/${TESTED_SHA}/pulls" \
+            --jq '[.[].labels[].name | select(. == "release:major" or . == "release:minor" or . == "release:patch")] | unique | if length == 1 then .[0] else "" end')
+
+          if [[ -z "$release_label" ]]; then
+            echo "Merged pull request must have exactly one release label." >&2
+            exit 1
+          fi
+
+          latest=$(git describe --tags --abbrev=0 2>/dev/null || echo "v0.0.0")
+          version=${latest#v}
+          IFS=. read -r major minor patch <<< "$version"
+
+          if [[ "$release_label" == "release:major" ]]; then
+            major=$((major + 1))
+            minor=0
+            patch=0
+          elif [[ "$release_label" == "release:minor" ]]; then
+            minor=$((minor + 1))
+            patch=0
+          else
+            patch=$((patch + 1))
+          fi
+
+          next="v${major}.${minor}.${patch}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$next" -m "Release $next"
+          git push origin "$next"
+          gh release create "$next" \
+            --generate-notes \
+            --verify-tag

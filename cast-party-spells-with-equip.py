@@ -17,7 +17,7 @@ def unequip(gear):
 # MAIN
 parser = argparse.ArgumentParser(description="Template for equipping a special set of armor \
                                  to improve stats before casting party spells during a quest",
-                                 epilog="See https://habitica.com/apidoc/#api-User-UserCast for the key map of class spells")
+                                 epilog="See https://apidoc.habitica.com/#api-User-UserCast for the key map of class spells")
 parser.add_argument('-c', '--cast',
                     required=True,
                     choices=['all', 'both', 'none', 'blessing', 'healAll', 'protect', 'protectAura', 'protectiveaura'],
@@ -61,7 +61,8 @@ except KeyError:
     sys.exit(1)
 
 
-headers = {"x-api-user": args.user_id, "x-api-key": args.api_token, "Content-Type": "application/json"}
+headers = {"x-api-user": args.user_id, "x-api-key": args.api_token,
+           "x-client": f"{args.user_id}-habitica-scripts", "Content-Type": "application/json"}
 
 # Max out Constitution
 aura = {

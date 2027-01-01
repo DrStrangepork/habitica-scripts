@@ -66,7 +66,7 @@ except KeyError:
 
 
 headers = {"x-api-user": args.user_id, "x-api-key": args.api_token,
-           "Content-Type": "application/json"}
+           "x-client": f"{args.user_id}-habitica-scripts", "Content-Type": "application/json"}
 
 today = six.text_type(time.strftime("%Y-%m-%d"))
 todos_with_duedates = []

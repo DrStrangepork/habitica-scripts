@@ -50,14 +50,30 @@ except KeyError:
     print("API Token must be set by the -k/--api-token option or by setting the environment variable 'HAB_API_TOKEN'")
     sys.exit(1)
 
-headers = {"x-api-user": args.user_id, "x-api-key": args.api_token, "Content-Type": "application/json"}
+headers = {"x-api-user": args.user_id, "x-api-key": args.api_token,
+           "x-client": f"{args.user_id}-habitica-scripts", "Content-Type": "application/json"}
 
 req = requests.get(args.baseurl + "groups/party/members", headers=headers, timeout=10)
-if req.reason == 'Not Found':
+party_response = req.json()
+if req.status_code == 404 and "Group not found" in party_response.get('message', ''):
     print("You are not in a party")
     sys.exit(0)
+elif not req.ok or not party_response.get('success', False):
+    print(f"Habitica API error: {party_response.get('error', req.status_code)}: "
+          f"{party_response.get('message', req.reason)}", file=sys.stderr)
+    sys.exit(1)
 
-for member in req.json()['data']:
+user_req = requests.get(args.baseurl + "user", headers=headers, timeout=10)
+user_response = user_req.json()
+if not user_req.ok or not user_response.get('success', False):
+    print(f"Habitica API error: {user_response.get('error', user_req.status_code)}: "
+          f"{user_response.get('message', user_req.reason)}", file=sys.stderr)
+    sys.exit(1)
+if user_response.get('data', {}).get('stats', {}).get('class') != "healer":
+    print("Blessing is only available to Healers", file=sys.stderr)
+    sys.exit(1)
+
+for member in party_response['data']:
     mem_req = requests.get(args.baseurl + "members/" + member['id'], headers=headers, timeout=10)
     if args.verbose or (not args.quiet and mem_req.json()['data']['stats']['hp'] < args.hp):
         try:
@@ -65,7 +81,16 @@ for member in req.json()['data']:
         except UnicodeEncodeError:
             print(f"{member['id']}: {mem_req.json()['data']['stats']['hp']}")
     while mem_req.json()['data']['stats']['hp'] < args.hp:
-        os.system("cast-party-spells.py -c blessing -u " + args.user_id + " -k " + args.api_token)
+        cast_req = requests.post(
+            args.baseurl + "user/class/cast/healAll",
+            headers=headers,
+            timeout=10,
+        )
+        cast_response = cast_req.json()
+        if not cast_req.ok or not cast_response.get('success', False):
+            print(f"Habitica API error: {cast_response.get('error', cast_req.status_code)}: "
+                  f"{cast_response.get('message', cast_req.reason)}", file=sys.stderr)
+            sys.exit(1)
         mem_req = requests.get(args.baseurl + "members/" + member['id'], headers=headers, timeout=10)
         if not args.quiet:
             print(f"{member['profile']['name']}: {mem_req.json()['data']['stats']['hp']}")

@@ -5,13 +5,14 @@ import json
 import os
 import re
 import sys
+from pathlib import Path
 import requests
 
 
 # MAIN
 parser = argparse.ArgumentParser(description="Dumps your user data to a file user-data.json in the current directory")
 parser.add_argument('-o', '--outfile',
-                    type=argparse.FileType('w'), default="user-data.json",
+                    type=Path, default=Path("user-data.json"),
                     help='JSON data file (default: user-data.json)')
 parser.add_argument('-u', '--user-id',
                     help='From https://habitica.com/#/options/settings/api\n \
@@ -46,8 +47,13 @@ except KeyError:
     sys.exit(1)
 
 
-headers = {"x-api-user": args.user_id, "x-api-key": args.api_token, "Content-Type": "application/json"}
+headers = {"x-api-user": args.user_id, "x-api-key": args.api_token,
+           "x-client": f"{args.user_id}-habitica-scripts", "Content-Type": "application/json"}
 
 req = requests.get(args.baseurl + "user", headers=headers, timeout=10)
-# with open(args.outfile, 'w') as f:
-json.dump(req.json(), args.outfile, separators=(',', ':'), sort_keys=True)
+if str(args.outfile) == '-':
+    json.dump(req.json(), sys.stdout, separators=(',', ':'), sort_keys=True)
+    print()
+else:
+    with args.outfile.open('w', encoding='utf-8') as outfile:
+        json.dump(req.json(), outfile, separators=(',', ':'), sort_keys=True)
