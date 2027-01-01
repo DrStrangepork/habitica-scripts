@@ -6,6 +6,7 @@ import os
 import re
 import sys
 import time
+from pathlib import Path
 import requests
 import six
 
@@ -13,7 +14,7 @@ import six
 # MAIN
 parser = argparse.ArgumentParser(description="Backs up the JSON data export for offline storage")
 parser.add_argument('-d', '--database',
-                    type=argparse.FileType('w'), default="habitica-data.json",
+                    type=Path, default=Path("habitica-data.json"),
                     help='JSON data file (default: habitica-data.json)')
 parser.add_argument('-u', '--user-id',
                     help='From https://habitica.com/#/options/settings/api\n \
@@ -55,10 +56,10 @@ headers = {"x-api-user": args.user_id, "x-api-key": args.api_token,
 now = six.text_type(time.strftime("%Y-%m-%dT%H:%M:%S%z"))
 
 # Load DB
-if not os.path.isfile(args.database):
-    with open(args.database, 'w', encoding='utf-8') as f:
+if not args.database.is_file():
+    with args.database.open('w', encoding='utf-8') as f:
         f.write("[]")
-with open(args.database, 'r', encoding='utf-8') as f:
+with args.database.open('r', encoding='utf-8') as f:
     DB = json.load(f)
 
 # Get profile
@@ -70,5 +71,5 @@ new[now] = req.json()
 DB.append(new)
 
 # Save DB
-with open(args.database, 'w', encoding='utf-8') as f:
+with args.database.open('w', encoding='utf-8') as f:
     json.dump(DB, f, separators=(',', ':'), sort_keys=True)

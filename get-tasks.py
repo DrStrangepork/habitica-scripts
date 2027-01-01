@@ -5,13 +5,14 @@ import json
 import os
 import re
 import sys
+from pathlib import Path
 import requests
 
 
 # MAIN
 parser = argparse.ArgumentParser(description="Dumps your tasks to a file user-tasks.json in the current directory")
 parser.add_argument('-o', '--outfile',
-                    type=argparse.FileType('w'), default="user-tasks.json",
+                    type=Path, default=Path("user-tasks.json"),
                     help='JSON data file (default: user-tasks.json)')
 parser.add_argument('-u', '--user-id',
                     help='From https://habitica.com/#/options/settings/api\n \
@@ -53,5 +54,5 @@ req = requests.get(args.baseurl + "tasks/user", headers=headers, timeout=10)
 if req.reason == 'Not Found':
     print("You have no Tasks")
     sys.exit(0)
-# with open(args.outfile, 'w') as f:
-json.dump(req.json(), args.outfile, separators=(',', ':'), sort_keys=True)
+with args.outfile.open('w', encoding='utf-8') as outfile:
+    json.dump(req.json(), outfile, separators=(',', ':'), sort_keys=True)
