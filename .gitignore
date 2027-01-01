@@ -1,2 +1,8 @@
+# Environment
 .vscode
 .python-version
+**/__pycache__
+
+# Testing
+group-data.json
+user-data.json

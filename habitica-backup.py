@@ -50,7 +50,8 @@ except KeyError:
     sys.exit(1)
 
 
-headers = {"x-api-user": args.user_id, "x-api-key": args.api_token, "Content-Type": "application/json"}
+headers = {"x-api-user": args.user_id, "x-api-key": args.api_token,
+           "x-client": f"{args.user_id}-habitica-scripts", "Content-Type": "application/json"}
 now = six.text_type(time.strftime("%Y-%m-%dT%H:%M:%S%z"))
 
 # Load DB

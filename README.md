@@ -53,22 +53,34 @@ Miscellaneous scripts for [Habitica](http://habitica.com)
 - Install [Python 3](https://www.python.org/downloads/) and (possibly) [pip](https://pip.pypa.io/en/stable/installing/#do-i-need-to-install-pip)
 - Clone the repo
   - `git clone https://github.com/DrStrangepork/habitica-scripts.git`
-- Install pip packages
-  - `pip install -r requirements.txt`
+- Create and activate a Python virtual environment, then install the required packages:
+
+```bash
+python3 -m venv ~/.venvs/personal
+source ~/.venvs/personal/bin/activate
+python -m pip install --upgrade pip setuptools
+python -m pip install -r requirements-dev.txt
+```
+
+Run the local test suite with:
+
+```bash
+python -m pytest
+```
 
 ## Customize
 
-These scripts access your Habitica account via the [Habitica API](https://habitica.com/apidoc/), so you must get your User ID and API Token from the [API Settings](https://habitica.com/#/options/settings/api) page of your account. You can either set the environment variables `HAB_API_USER` and `HAB_API_TOKEN` to your User ID and API Token or set them via the `-u` and `-k` arguments, respectively, on the command line (only for `*.py` scripts).
+These scripts access your Habitica account via the [Habitica API](https://apidoc.habitica.com/), so you must get your User ID and API Token from the [API Settings](https://habitica.com/#/options/settings/api) page of your account. You can either set the environment variables `HAB_API_USER` and `HAB_API_TOKEN` to your User ID and API Token or set them via the `-u` and `-k` arguments, respectively, on the command line (only for `*.py` scripts).
 
 ## shell/curl example
 
 - To delete all unfinished todo's within a 30-day challenge:
 
 ```bash
-for id in $(curl -H "x-api-key: $HAB_API_TOKEN" -H "x-api-user: $HAB_API_USER" -H "Content-Type:application/json" https://habitica.com/api/v3/tasks/user | \
+for id in $(curl -H "x-api-key: $HAB_API_TOKEN" -H "x-api-user: $HAB_API_USER" -H "x-client: $HAB_API_USER-habitica-scripts" -H "Content-Type:application/json" https://habitica.com/api/v3/tasks/user | \
     jq -r '.[] | select(.type == "todo") | select(.text | startswith("30-Day Ab/Squat Challenge")) | select(.completed == false) | .id' | \
     sed 's/\\r//g'); do
-  task-delete.sh $id
+  ./task-delete.sh "$id"
 done
 ```
 

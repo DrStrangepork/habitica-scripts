@@ -45,10 +45,17 @@ except KeyError:
     sys.exit(1)
 
 
-headers = {"x-api-user": args.user_id, "x-api-key": args.api_token, "Content-Type": "application/json"}
+headers = {"x-api-user": args.user_id, "x-api-key": args.api_token,
+           "x-client": f"{args.user_id}-habitica-scripts", "Content-Type": "application/json"}
 
 req = requests.get(args.baseurl + "user", headers=headers, timeout=10)
-if req.json()['data']['preferences']['sleep']:
+response = req.json()
+if not req.ok or not response.get('success', False):
+    print(f"Habitica API error: {response.get('error', req.status_code)}: "
+          f"{response.get('message', req.reason)}", file=sys.stderr)
+    sys.exit(1)
+
+if response['data']['preferences']['sleep']:
     if args.error_code:
         sys.exit(0)
     else:
