@@ -63,7 +63,11 @@ with args.database.open('r', encoding='utf-8') as f:
     DB = json.load(f)
 
 # Get profile
-req = requests.get(args.baseurl + "/export/userdata.json", headers=headers, timeout=10)
+req = requests.get(
+    args.baseurl.rstrip('/') + "/export/userdata.json",
+    headers=headers,
+    timeout=10,
+)
 
 # Add profile
 new = {}

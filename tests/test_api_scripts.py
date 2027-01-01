@@ -424,7 +424,7 @@ def test_habitica_backup_appends_export(tmp_path):
         result = run_script(
             "habitica-backup.py",
             "--database", str(database),
-            *authenticated_arguments(server.base_url),
+            *authenticated_arguments(server.base_url + "/"),
         )
 
     assert result.returncode == 0
