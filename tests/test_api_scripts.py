@@ -459,7 +459,12 @@ def test_party_health_check_casts_blessing_until_healthy():
 
 
 def test_party_health_check_reports_not_in_party():
-    with ApiServer([(404, {"success": False, "error": "NotFound"})]) as server:
+    response = {
+        "success": False,
+        "error": "NotFound",
+        "message": "Group not found or you don't have access.",
+    }
+    with ApiServer([(404, response)]) as server:
         result = run_script(
             "party-health-check.py",
             *authenticated_arguments(server.base_url),
@@ -468,6 +473,22 @@ def test_party_health_check_reports_not_in_party():
     assert result.returncode == 0
     assert result.stdout.strip() == "You are not in a party"
     assert len(server.requests) == 1
+
+
+def test_party_health_check_reports_unrelated_404():
+    response = {
+        "success": False,
+        "error": "NotFound",
+        "message": "Endpoint not found",
+    }
+    with ApiServer([(404, response)]) as server:
+        result = run_script(
+            "party-health-check.py",
+            *authenticated_arguments(server.base_url),
+        )
+
+    assert result.returncode == 1
+    assert result.stderr.strip() == "Habitica API error: NotFound: Endpoint not found"
 
 
 def test_party_health_check_requires_healer():

@@ -54,9 +54,14 @@ headers = {"x-api-user": args.user_id, "x-api-key": args.api_token,
            "x-client": f"{args.user_id}-habitica-scripts", "Content-Type": "application/json"}
 
 req = requests.get(args.baseurl + "groups/party/members", headers=headers, timeout=10)
-if req.reason == 'Not Found':
+party_response = req.json()
+if req.status_code == 404 and "Group not found" in party_response.get('message', ''):
     print("You are not in a party")
     sys.exit(0)
+elif not req.ok or not party_response.get('success', False):
+    print(f"Habitica API error: {party_response.get('error', req.status_code)}: "
+          f"{party_response.get('message', req.reason)}", file=sys.stderr)
+    sys.exit(1)
 
 user_req = requests.get(args.baseurl + "user", headers=headers, timeout=10)
 user_response = user_req.json()
@@ -68,7 +73,7 @@ if user_response.get('data', {}).get('stats', {}).get('class') != "healer":
     print("Blessing is only available to Healers", file=sys.stderr)
     sys.exit(1)
 
-for member in req.json()['data']:
+for member in party_response['data']:
     mem_req = requests.get(args.baseurl + "members/" + member['id'], headers=headers, timeout=10)
     if args.verbose or (not args.quiet and mem_req.json()['data']['stats']['hp'] < args.hp):
         try:

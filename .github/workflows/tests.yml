@@ -12,9 +12,9 @@ jobs:
   test:
     runs-on: ubuntu-latest
     env:
-      HAB_API_USER: ${{ secrets.HAB_API_USER }}
-      HAB_API_TOKEN: ${{ secrets.HAB_API_TOKEN }}
-      RUN_LIVE_API_TESTS: "true"
+      HAB_API_USER: ${{ github.event_name == 'push' && secrets.HAB_API_USER || '' }}
+      HAB_API_TOKEN: ${{ github.event_name == 'push' && secrets.HAB_API_TOKEN || '' }}
+      RUN_LIVE_API_TESTS: ${{ github.event_name == 'push' && 'true' || 'false' }}
     strategy:
       matrix:
         python-version: ["3.11", "3.12", "3.13", "3.14", "3.15"]
