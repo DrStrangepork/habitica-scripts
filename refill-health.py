@@ -56,8 +56,23 @@ headers = {"x-api-user": args.user_id, "x-api-key": args.api_token,
            "x-client": f"{args.user_id}-habitica-scripts", "Content-Type": "application/json"}
 
 req = requests.get(args.baseurl, headers=headers, timeout=10)
+api_response = req.json()
+if not req.ok or not api_response.get('success', False):
+    print(f"Habitica API error: {api_response.get('error', req.status_code)}: "
+          f"{api_response.get('message', req.reason)}", file=sys.stderr)
+    sys.exit(1)
 
-if req.json()['data']['stats']['hp'] < args.hp:
+current_hp = api_response.get('data', {}).get('stats', {}).get('hp')
+if current_hp is None:
+    print("Habitica API error: malformed user response - stats.hp missing", file=sys.stderr)
+    sys.exit(1)
+
+if current_hp < args.hp:
     data = {}
-    data['stats.hp'] = req.json()['data']['stats']['hp'] * args.multiplier
+    data['stats.hp'] = current_hp * args.multiplier
     stat = requests.put(args.baseurl, headers=headers, timeout=10, data=json.dumps(data))
+    stat_response = stat.json()
+    if not stat.ok or not stat_response.get('success', False):
+        print(f"Habitica API error: {stat_response.get('error', stat.status_code)}: "
+              f"{stat_response.get('message', stat.reason)}", file=sys.stderr)
+        sys.exit(1)

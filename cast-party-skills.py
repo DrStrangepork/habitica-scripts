@@ -58,41 +58,83 @@ headers = {"x-api-user": args.user_id, "x-api-key": args.api_token,
            "x-client": f"{args.user_id}-habitica-scripts", "Content-Type": "application/json"}
 
 req = requests.get(args.baseurl + "user", headers=headers, timeout=10)
+api_response = req.json()
+if not req.ok or not api_response.get('success', False):
+    print(f"Habitica API error: {api_response.get('error', req.status_code)}: "
+          f"{api_response.get('message', req.reason)}", file=sys.stderr)
+    sys.exit(1)
 
-if req.json()['data']['stats']['class'] == "mage":
+user_class = api_response.get('data', {}).get('stats', {}).get('class', '')
+
+if user_class == "mage":
     if args.cast not in ("all", "both", "earth", "earthquake", "mpheal", "etherealsurge"):
         print("Skill requested not available in character class")
         sys.exit(1)
     # Earthquake
     if args.cast in ("all", "both", "earth", "earthquake"):
         skill = requests.post(args.baseurl + "user/class/cast/earth", headers=headers, timeout=10)
+        skill_response = skill.json()
+        if not skill.ok or not skill_response.get('success', False):
+            print(f"Habitica API error: {skill_response.get('error', skill.status_code)}: "
+                  f"{skill_response.get('message', skill.reason)}", file=sys.stderr)
+            sys.exit(1)
     # Ethereal Surge
     if args.cast in ("all", "both", "mpheal", "etherealsurge"):
         skill = requests.post(args.baseurl + "user/class/cast/mpheal", headers=headers, timeout=10)
-elif req.json()['data']['stats']['class'] == "warrior":
+        skill_response = skill.json()
+        if not skill.ok or not skill_response.get('success', False):
+            print(f"Habitica API error: {skill_response.get('error', skill.status_code)}: "
+                  f"{skill_response.get('message', skill.reason)}", file=sys.stderr)
+            sys.exit(1)
+elif user_class == "warrior":
     if args.cast not in ("all", "both", "intimidate", "intimidatinggaze", "presence", "valorousPresence"):
         print("Skill requested not available in character class")
         sys.exit(1)
     # Intimidating Gaze
     if args.cast in ("all", "both", "intimidate", "intimidatinggaze"):
         skill = requests.post(args.baseurl + "user/class/cast/intimidate", headers=headers, timeout=10)
+        skill_response = skill.json()
+        if not skill.ok or not skill_response.get('success', False):
+            print(f"Habitica API error: {skill_response.get('error', skill.status_code)}: "
+                  f"{skill_response.get('message', skill.reason)}", file=sys.stderr)
+            sys.exit(1)
     # Valorous Presence
     if args.cast in ("all", "both", "presence", "valorousPresence"):
         skill = requests.post(args.baseurl + "user/class/cast/valorousPresence", headers=headers, timeout=10)
-elif req.json()['data']['stats']['class'] == "rogue":
+        skill_response = skill.json()
+        if not skill.ok or not skill_response.get('success', False):
+            print(f"Habitica API error: {skill_response.get('error', skill.status_code)}: "
+                  f"{skill_response.get('message', skill.reason)}", file=sys.stderr)
+            sys.exit(1)
+elif user_class == "rogue":
     if args.cast not in ("all", "both", "tools", "toolsOfTrade", "toolsofthetrade"):
         print("Skill requested not available in character class")
         sys.exit(1)
     # Tools of the Trade
     if args.cast in ("all", "both", "tools", "toolsOfTrade", "toolsofthetrade"):
         skill = requests.post(args.baseurl + "user/class/cast/toolsOfTrade", headers=headers, timeout=10)
-elif req.json()['data']['stats']['class'] == "healer":
+        skill_response = skill.json()
+        if not skill.ok or not skill_response.get('success', False):
+            print(f"Habitica API error: {skill_response.get('error', skill.status_code)}: "
+                  f"{skill_response.get('message', skill.reason)}", file=sys.stderr)
+            sys.exit(1)
+elif user_class == "healer":
     if args.cast not in ("all", "both", "protect", "protectAura", "protectiveaura", "blessing", "healAll"):
         print("Skill requested not available in character class")
         sys.exit(1)
     # Protective Aura
     if args.cast in ("all", "both", "protect", "protectAura", "protectiveaura"):
         skill = requests.post(args.baseurl + "user/class/cast/protectAura", headers=headers, timeout=10)
+        skill_response = skill.json()
+        if not skill.ok or not skill_response.get('success', False):
+            print(f"Habitica API error: {skill_response.get('error', skill.status_code)}: "
+                  f"{skill_response.get('message', skill.reason)}", file=sys.stderr)
+            sys.exit(1)
     # Blessing
     if args.cast in ("all", "both", "blessing", "healAll"):
         skill = requests.post(args.baseurl + "user/class/cast/healAll", headers=headers, timeout=10)
+        skill_response = skill.json()
+        if not skill.ok or not skill_response.get('success', False):
+            print(f"Habitica API error: {skill_response.get('error', skill.status_code)}: "
+                  f"{skill_response.get('message', skill.reason)}", file=sys.stderr)
+            sys.exit(1)

@@ -29,23 +29,37 @@ def feed_pets(items, pets, food, url, headers):
             try:
                 feed_food = requests.post(f'{url}user/feed/{pet}/{food}', headers=headers, timeout=10)
                 feed_food.raise_for_status()
+                feed_response = feed_food.json()
+                if not feed_response.get('success', False):
+                    print(f"Habitica API error: {feed_response.get('error', feed_food.status_code)}: "
+                          f"{feed_response.get('message', feed_food.reason)}", file=sys.stderr)
+                    sys.exit(1)
                 # If no errors, then food was consumed
                 items['food'][food] -= 1
                 # Avoid TooManyRequests/rate limit errors
                 time.sleep(2)
-                if feed_food.json()['data'] > 0:
-                    print(f"{feed_food.json()['message']} ({feed_food.json()['data'] / 50 * 100})")
+                if feed_response.get('data', 0) > 0:
+                    print(f"{feed_response.get('message')} ({feed_response.get('data', 0) / 50 * 100})")
                 else:
-                    print(f"{feed_food.json()['message']}")
+                    print(f"{feed_response.get('message')}")
                     items['mounts'][pet] = True
                     break
-            except requests.exceptions.RequestException:
-                if 'TooManyRequests' in feed_food.json(): # type: ignore
-                    print('Sleeping for 60s due to rate limiting restrictions')
-                    time.sleep(60)
-                else:
-                    print(feed_food.json()) # type: ignore
+            except requests.exceptions.HTTPError as e:
+                try:
+                    error_response = feed_food.json()
+                    if 'TooManyRequests' in str(error_response):
+                        print('Sleeping for 60s due to rate limiting restrictions')
+                        time.sleep(60)
+                    else:
+                        print(f"Habitica API error: {error_response.get('error', feed_food.status_code)}: "
+                              f"{error_response.get('message', feed_food.reason)}", file=sys.stderr)
+                        sys.exit(1)
+                except requests.exceptions.JSONDecodeError:
+                    print(f"HTTP error: {e}", file=sys.stderr)
                     sys.exit(1)
+            except requests.exceptions.RequestException as e:
+                print(f"Request error: {e}", file=sys.stderr)
+                sys.exit(1)
 
 
 # MAIN
@@ -86,11 +100,17 @@ headers = {"x-api-user": args.user_id, "x-api-key": args.api_token,
            "x-client": f"{args.user_id}-habitica-scripts", "Content-Type": "application/json"}
 
 req = requests.get(args.baseurl + "user", headers=headers, timeout=10)
-items = req.json()['data']['items']
-if not items['food']:
+api_response = req.json()
+if not req.ok or not api_response.get('success', False):
+    print(f"Habitica API error: {api_response.get('error', req.status_code)}: "
+          f"{api_response.get('message', req.reason)}", file=sys.stderr)
+    sys.exit(1)
+
+items = api_response.get('data', {}).get('items', {})
+if not items.get('food'):
     print("You have no food")
     sys.exit(0)
-elif not items['pets']:
+elif not items.get('pets'):
     print("You have no pets")
     sys.exit(0)
 

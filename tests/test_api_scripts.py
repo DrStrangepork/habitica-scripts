@@ -41,9 +41,10 @@ class ApiServer:
                     "headers": self.headers,
                     "body": body,
                 })
-                body = json.dumps(payload).encode()
+                body = payload if isinstance(payload, bytes) else json.dumps(payload).encode()
                 self.send_response(status)
-                self.send_header("Content-Type", "application/json")
+                content_type = "text/plain" if isinstance(payload, bytes) else "application/json"
+                self.send_header("Content-Type", content_type)
                 self.send_header("Content-Length", str(len(body)))
                 self.end_headers()
                 self.wfile.write(body)
@@ -652,3 +653,425 @@ def test_script_help_succeeds(script):
 
     assert result.returncode == 0, result.stderr
     assert "usage:" in result.stdout.lower()
+
+
+@pytest.mark.parametrize(
+    ("script", "option"),
+    [
+        ("refill-health.py", "--hp"),
+        ("refill-mana.py", "--mp"),
+    ],
+)
+def test_refill_scripts_handle_api_error_without_data_key(script, option):
+    """Test that refill scripts handle API errors gracefully without KeyError."""
+    responses = [
+        (400, {"success": False, "error": "BadRequest", "message": "Invalid request"}),
+    ]
+    with ApiServer(responses) as server:
+        result = run_script(
+            script,
+            option, "20",
+            "--multiplier", "2",
+            *authenticated_arguments(server.base_url),
+        )
+
+    assert result.returncode == 1
+    assert "Habitica API error: BadRequest: Invalid request" in result.stderr
+    assert len(server.requests) == 1
+
+
+def test_cast_party_skills_handles_api_error_without_data_key():
+    """Test that cast-party-skills handles API errors gracefully without KeyError."""
+    responses = [
+        (400, {"success": False, "error": "BadRequest", "message": "Invalid request"}),
+    ]
+    with ApiServer(responses) as server:
+        result = run_script(
+            "cast-party-skills.py",
+            "--cast", "all",
+            *authenticated_arguments(server.base_url),
+        )
+
+    assert result.returncode == 1
+    assert "KeyError" not in result.stderr
+
+
+def test_feed_pets_handles_api_error_without_data_key():
+    """Test that feed-pets handles API errors gracefully without KeyError."""
+    responses = [
+        (400, {"success": False, "error": "BadRequest", "message": "Invalid request"}),
+    ]
+    with ApiServer(responses) as server:
+        result = run_script(
+            "feed-pets.py",
+            *authenticated_arguments(server.base_url),
+        )
+
+    assert result.returncode == 1
+    assert "Habitica API error: BadRequest: Invalid request" in result.stderr
+    assert len(server.requests) == 1
+
+
+def test_push_todos_handles_api_error_without_data_key():
+    """Test that push-todos handles API errors gracefully without KeyError."""
+    responses = [
+        (200, {"success": False, "error": "BadRequest", "message": "Invalid request"}),
+    ]
+    with ApiServer(responses) as server:
+        result = run_script(
+            "push-todos-with-duedates-to-top.py",
+            *authenticated_arguments(server.base_url),
+        )
+
+    assert result.returncode == 1
+    assert "Habitica API error: BadRequest: Invalid request" in result.stderr
+    assert len(server.requests) == 1
+
+
+def test_set_global_attribute_training_handles_api_error_without_data_key():
+    """Test that set-global-attribute-training handles API errors gracefully without KeyError."""
+    responses = [
+        (200, {"success": False, "error": "BadRequest", "message": "Invalid request"}),
+    ]
+    with ApiServer(responses) as server:
+        result = run_script(
+            "set-global-attribute-training.py",
+            "--attribute", "int",
+            *authenticated_arguments(server.base_url),
+        )
+
+    assert result.returncode == 1
+    assert "Habitica API error: BadRequest: Invalid request" in result.stderr
+    assert len(server.requests) == 1
+
+
+def test_cast_party_spells_with_equip_handles_api_error_without_data_key():
+    """Test that cast-party-spells-with-equip handles API errors gracefully without KeyError."""
+    responses = [
+        (400, {"success": False, "error": "BadRequest", "message": "Invalid request"}),
+    ]
+    with ApiServer(responses) as server:
+        result = run_script(
+            "cast-party-spells-with-equip.py",
+            "--cast", "blessing",
+            *authenticated_arguments(server.base_url),
+        )
+
+    assert result.returncode == 1
+    assert "KeyError" not in result.stderr
+
+
+def test_get_last_loggedin_timestamp_handles_api_error_without_data_key():
+    """Test that get-last-loggedin-timestamp handles API errors gracefully without KeyError."""
+    responses = [
+        (400, {"success": False, "error": "BadRequest", "message": "Invalid request"}),
+    ]
+    with ApiServer(responses) as server:
+        result = run_script(
+            "get-last-loggedin-timestamp.py",
+            *authenticated_arguments(server.base_url),
+        )
+
+    assert result.returncode == 1
+    assert "KeyError" not in result.stderr
+
+
+def test_go_to_sleep_handles_api_error_without_data_key():
+    """Test that go-to-sleep handles API errors gracefully without KeyError."""
+    responses = [
+        (400, {"success": False, "error": "BadRequest", "message": "Invalid request"}),
+    ]
+    with ApiServer(responses) as server:
+        result = run_script(
+            "go-to-sleep.py",
+            *authenticated_arguments(server.base_url),
+        )
+
+    assert result.returncode == 1
+    assert "KeyError" not in result.stderr
+
+
+def test_autoforward_missed_dailys_handles_api_error_without_data_key():
+    """Test that autoforward-missed-dailys handles API errors gracefully without KeyError."""
+    responses = [
+        (200, {"success": False, "error": "BadRequest", "message": "Invalid request"}),
+    ]
+    with ApiServer(responses) as server:
+        result = run_script(
+            "autoforward-missed-dailys.py",
+            *authenticated_arguments(server.base_url),
+        )
+
+    assert result.returncode == 1
+    assert "Habitica API error: BadRequest: Invalid request" in result.stderr
+    assert len(server.requests) == 1
+
+
+def test_autoforward_missed_dailys_handles_non_json_404_for_no_tags():
+    """Test that an empty 404 response is treated as having no tags."""
+    with ApiServer([(404, b"")]) as server:
+        result = run_script(
+            "autoforward-missed-dailys.py",
+            *authenticated_arguments(server.base_url),
+        )
+
+    assert result.returncode == 0
+    assert "You have no tags" in result.stdout
+    assert len(server.requests) == 1
+
+
+def test_autoforward_missed_dailys_handles_non_json_404_for_no_dailys():
+    """Test that an empty dailys 404 response exits without decoding JSON."""
+    responses = [
+        (200, {"success": True, "data": [{"id": "tag-id", "name": "auto-forward"}]}),
+        (200, {"success": True, "data": {"preferences": {"sleep": False}}}),
+        (404, b""),
+    ]
+    with ApiServer(responses) as server:
+        result = run_script(
+            "autoforward-missed-dailys.py",
+            *authenticated_arguments(server.base_url),
+        )
+
+    assert result.returncode == 0
+    assert "You have no dailys" in result.stdout
+    assert len(server.requests) == 3
+
+
+# Downstream validation tests
+
+def test_refill_health_validates_put_response():
+    """Test that refill-health validates the PUT response and reports API errors."""
+    responses = [
+        (200, {
+            "success": True,
+            "data": {
+                "stats": {"hp": 15, "mp": 50, "exp": 0, "lvl": 1}
+            }
+        }),
+        (400, {"success": False, "error": "BadRequest", "message": "Cannot update HP"}),
+    ]
+    with ApiServer(responses) as server:
+        result = run_script(
+            "refill-health.py",
+            "--hp", "20",
+            *authenticated_arguments(server.base_url),
+        )
+
+    assert result.returncode == 1
+    assert "Habitica API error" in result.stderr
+
+
+def test_refill_mana_validates_put_response():
+    """Test that refill-mana validates the PUT response and reports API errors."""
+    responses = [
+        (200, {
+            "success": True,
+            "data": {
+                "stats": {"hp": 50, "mp": 15, "exp": 0, "lvl": 1}
+            }
+        }),
+        (400, {"success": False, "error": "BadRequest", "message": "Cannot update MP"}),
+    ]
+    with ApiServer(responses) as server:
+        result = run_script(
+            "refill-mana.py",
+            "--mp", "20",
+            *authenticated_arguments(server.base_url),
+        )
+
+    assert result.returncode == 1
+    assert "Habitica API error" in result.stderr
+
+
+def test_cast_party_skills_validates_skill_cast_response():
+    """Test that cast-party-skills validates each skill-cast response."""
+    responses = [
+        (200, {
+            "success": True,
+            "data": {
+                "stats": {"class": "mage", "mp": 50}
+            }
+        }),
+        (400, {"success": False, "error": "BadRequest", "message": "Not enough mana"}),
+    ]
+    with ApiServer(responses) as server:
+        result = run_script(
+            "cast-party-skills.py",
+            "--cast", "earth",
+            *authenticated_arguments(server.base_url),
+        )
+
+    assert result.returncode == 1
+    assert "Habitica API error" in result.stderr
+
+
+def test_party_health_check_validates_member_response():
+    """Test that party-health-check validates member response and reports errors."""
+    responses = [
+        (200, {
+            "success": True,
+            "data": [{"id": "member1", "profile": {"name": "Player1"}}]
+        }),
+        (400, {"success": False, "error": "BadRequest", "message": "Member not found"}),
+    ]
+    with ApiServer(responses) as server:
+        result = run_script(
+            "party-health-check.py",
+            "--hp", "30",
+            *authenticated_arguments(server.base_url),
+        )
+
+    assert result.returncode == 1
+    assert "Habitica API error" in result.stderr
+
+
+def test_feed_pets_validates_feed_response():
+    """Test that feed-pets validates feed POST responses."""
+    responses = [
+        (200, {
+            "success": True,
+            "data": {
+                "items": {
+                    "food": {"Meat": 1, "Milk": 0},
+                    "pets": {"BaseCat": 0, "BaseRooster": 0},
+                    "mounts": {}
+                }
+            }
+        }),
+        (400, {"success": False, "error": "BadRequest", "message": "Cannot feed pet"}),
+    ]
+    with ApiServer(responses) as server:
+        result = run_script(
+            "feed-pets.py",
+            *authenticated_arguments(server.base_url),
+        )
+
+    assert result.returncode == 1
+    assert "Habitica API error" in result.stderr or "BadRequest" in result.stdout
+
+
+def test_go_to_sleep_validates_sleep_post_response():
+    """Test that go-to-sleep validates the POST response."""
+    responses = [
+        (200, {
+            "success": True,
+            "data": {
+                "preferences": {"sleep": False}
+            }
+        }),
+        (400, {"success": False, "error": "BadRequest", "message": "Cannot sleep"}),
+    ]
+    with ApiServer(responses) as server:
+        result = run_script(
+            "go-to-sleep.py",
+            *authenticated_arguments(server.base_url),
+        )
+
+    assert result.returncode == 1
+    assert "Habitica API error" in result.stderr
+
+
+def test_push_todos_validates_move_response():
+    """Test that push-todos validates each POST move response."""
+    today = date.today().isoformat()
+    responses = [
+        (200, {
+            "success": True,
+            "data": [
+                {
+                    "id": "task1",
+                    "text": "Todo with duedate",
+                    "date": f"{today}T12:00:00.000Z",
+                    "value": 10
+                }
+            ]
+        }),
+        (400, {"success": False, "error": "BadRequest", "message": "Cannot move task"}),
+    ]
+    with ApiServer(responses) as server:
+        result = run_script(
+            "push-todos-with-duedates-to-top.py",
+            *authenticated_arguments(server.base_url),
+        )
+
+    assert result.returncode == 1
+    assert "Habitica API error" in result.stderr
+
+
+def test_set_global_attribute_validates_update_response():
+    """Test that set-global-attribute-training validates each PUT response."""
+    responses = [
+        (200, {
+            "success": True,
+            "data": [
+                {
+                    "id": "task1",
+                    "text": "Task 1",
+                    "type": "todo",
+                    "attribute": "str"
+                }
+            ]
+        }),
+        (400, {"success": False, "error": "BadRequest", "message": "Cannot update task"}),
+    ]
+    with ApiServer(responses) as server:
+        result = run_script(
+            "set-global-attribute-training.py",
+            "--attribute", "str",
+            *authenticated_arguments(server.base_url),
+        )
+
+    assert result.returncode == 1
+    assert "Habitica API error" in result.stderr
+
+
+def test_autoforward_validates_put_response():
+    """Test that autoforward-missed-dailys validates PUT responses."""
+    # The logic is: include if repeat[yesterday]==True AND streak==0 AND NOT repeat[today]
+    # We need to match this condition
+    import time
+    days = ("su", "m", "t", "w", "th", "f", "s")
+    daynum = int(time.strftime("%w"))
+    today = days[daynum]
+    yesterday = days[daynum - 1]
+
+    repeat = {d: False for d in days}
+    repeat[yesterday] = True  # Was active yesterday
+    repeat[today] = False     # Not active today
+
+    responses = [
+        (200, {
+            "success": True,
+            "data": [
+                {"id": "tag1", "name": "auto-forward"}
+            ]
+        }),
+        (200, {
+            "success": True,
+            "data": {
+                "preferences": {"sleep": False}
+            }
+        }),
+        (200, {
+            "success": True,
+            "data": [
+                {
+                    "id": "daily1",
+                    "text": "Daily task",
+                    "tags": ["tag1"],
+                    "repeat": repeat,
+                    "streak": 0
+                }
+            ]
+        }),
+        (400, {"success": False, "error": "BadRequest", "message": "Cannot update daily"}),
+    ]
+    with ApiServer(responses) as server:
+        result = run_script(
+            "autoforward-missed-dailys.py",
+            *authenticated_arguments(server.base_url),
+        )
+
+    assert result.returncode == 1
+    assert "Habitica API error" in result.stderr

@@ -46,8 +46,24 @@ headers = {"x-api-user": args.user_id, "x-api-key": args.api_token,
            "x-client": f"{args.user_id}-habitica-scripts", "Content-Type": "application/json"}
 
 req = requests.get(args.baseurl + "user", headers=headers, timeout=10)
-if req.json()['data']['preferences']['sleep']:
+api_response = req.json()
+if not req.ok or not api_response.get('success', False):
+    print(f"Habitica API error: {api_response.get('error', req.status_code)}: "
+          f"{api_response.get('message', req.reason)}", file=sys.stderr)
+    sys.exit(1)
+
+sleep_pref = api_response.get('data', {}).get('preferences', {}).get('sleep')
+if sleep_pref is None:
+    print("Habitica API error: malformed user response - sleep preference missing", file=sys.stderr)
+    sys.exit(1)
+
+if sleep_pref:
     print("Already sleeping")
 else:
     req = requests.post(args.baseurl + "user/sleep", headers=headers, timeout=10)
+    sleep_response = req.json()
+    if not req.ok or not sleep_response.get('success', False):
+        print(f"Habitica API error: {sleep_response.get('error', req.status_code)}: "
+              f"{sleep_response.get('message', req.reason)}", file=sys.stderr)
+        sys.exit(1)
     print("Now sleeping at the Inn")
