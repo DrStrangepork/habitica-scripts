@@ -995,11 +995,11 @@ def test_autoforward_validates_put_response():
     daynum = int(time.strftime("%w"))
     today = days[daynum]
     yesterday = days[daynum - 1]
-    
+
     repeat = {d: False for d in days}
     repeat[yesterday] = True  # Was active yesterday
     repeat[today] = False     # Not active today
-    
+
     responses = [
         (200, {
             "success": True,

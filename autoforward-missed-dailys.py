@@ -93,6 +93,9 @@ yesterday = days[daynum - 1]
 
 req = requests.get(args.baseurl + "tasks/user?type=dailys", headers=headers, timeout=10)
 dailys_response = req.json()
+if req.status_code == 404:
+    print("You have no dailys")
+    sys.exit(0)
 if not req.ok or not dailys_response.get('success', False):
     print(f"Habitica API error: {dailys_response.get('error', req.status_code)}: "
           f"{dailys_response.get('message', req.reason)}", file=sys.stderr)

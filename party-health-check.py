@@ -80,13 +80,16 @@ for member in party_response['data']:
         print(f"Habitica API error: {mem_response.get('error', mem_req.status_code)}: "
               f"{mem_response.get('message', mem_req.reason)}", file=sys.stderr)
         sys.exit(1)
-    member_hp = mem_response.get('data', {}).get('stats', {}).get('hp', 0)
+    member_hp = mem_response.get('data', {}).get('stats', {}).get('hp')
+    if member_hp is None:
+        print(f"Habitica API error: malformed member response - stats.hp missing", file=sys.stderr)
+        sys.exit(1)
     if args.verbose or (not args.quiet and member_hp < args.hp):
         try:
             print(f"{member['profile']['name']}: {member_hp}")
         except UnicodeEncodeError:
             print(f"{member['id']}: {member_hp}")
-    while mem_response.get('data', {}).get('stats', {}).get('hp', 0) < args.hp:
+    while member_hp < args.hp:
         cast_req = requests.post(
             args.baseurl + "user/class/cast/healAll",
             headers=headers,
@@ -103,5 +106,9 @@ for member in party_response['data']:
             print(f"Habitica API error: {mem_response.get('error', mem_req.status_code)}: "
                   f"{mem_response.get('message', mem_req.reason)}", file=sys.stderr)
             sys.exit(1)
+        member_hp = mem_response.get('data', {}).get('stats', {}).get('hp')
+        if member_hp is None:
+            print(f"Habitica API error: malformed member response - stats.hp missing", file=sys.stderr)
+            sys.exit(1)
         if not args.quiet:
-            print(f"{member['profile']['name']}: {mem_response.get('data', {}).get('stats', {}).get('hp', 0)}")
+            print(f"{member['profile']['name']}: {member_hp}")

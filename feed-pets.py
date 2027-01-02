@@ -28,11 +28,6 @@ def feed_pets(items, pets, food, url, headers):
         while items['food'][food] > 0:
             try:
                 feed_food = requests.post(f'{url}user/feed/{pet}/{food}', headers=headers, timeout=10)
-                if not feed_food.ok:
-                    feed_response = feed_food.json()
-                    print(f"Habitica API error: {feed_response.get('error', feed_food.status_code)}: "
-                          f"{feed_response.get('message', feed_food.reason)}", file=sys.stderr)
-                    sys.exit(1)
                 feed_food.raise_for_status()
                 feed_response = feed_food.json()
                 if not feed_response.get('success', False):
@@ -49,13 +44,22 @@ def feed_pets(items, pets, food, url, headers):
                     print(f"{feed_response.get('message')}")
                     items['mounts'][pet] = True
                     break
-            except requests.exceptions.RequestException:
-                if 'TooManyRequests' in feed_food.json(): # type: ignore
-                    print('Sleeping for 60s due to rate limiting restrictions')
-                    time.sleep(60)
-                else:
-                    print(feed_food.json()) # type: ignore
+            except requests.exceptions.HTTPError as e:
+                try:
+                    error_response = feed_food.json()
+                    if 'TooManyRequests' in str(error_response):
+                        print('Sleeping for 60s due to rate limiting restrictions')
+                        time.sleep(60)
+                    else:
+                        print(f"Habitica API error: {error_response.get('error', feed_food.status_code)}: "
+                              f"{error_response.get('message', feed_food.reason)}", file=sys.stderr)
+                        sys.exit(1)
+                except Exception:
+                    print(f"HTTP error: {e}", file=sys.stderr)
                     sys.exit(1)
+            except requests.exceptions.RequestException as e:
+                print(f"Request error: {e}", file=sys.stderr)
+                sys.exit(1)
 
 
 # MAIN
