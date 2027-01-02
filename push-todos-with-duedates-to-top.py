@@ -73,9 +73,10 @@ todos_with_duedates = []
 
 req = requests.get(args.baseurl + "tasks/user?type=todos", headers=headers, timeout=10)
 api_response = req.json()
-if req.reason == 'Not Found' or not api_response.get('success', True):
-    print("You have no To-Dos")
-    sys.exit(0)
+if not req.ok or not api_response.get('success', False):
+    print(f"Habitica API error: {api_response.get('error', req.status_code)}: "
+          f"{api_response.get('message', req.reason)}", file=sys.stderr)
+    sys.exit(1)
 
 for todo in [t for t in api_response.get('data', []) if ('date' in t and t['date'])]:
     todo['local_date'] = convert_to_local_time(todo['date'])
@@ -88,4 +89,9 @@ todos_with_duedates.sort(key=lambda k: (k['local_date'], k['value']), reverse=Tr
 # Push todos_with_duedates to the top
 for todo in todos_with_duedates:
     if args.verbose: print(f"{todo['text']}: {todo['local_date']}, value: {todo['value']}")
-    requests.post(args.baseurl + f"tasks/{todo['id']}/move/to/0", headers=headers, timeout=10)
+    move_req = requests.post(args.baseurl + f"tasks/{todo['id']}/move/to/0", headers=headers, timeout=10)
+    move_response = move_req.json()
+    if not move_req.ok or not move_response.get('success', False):
+        print(f"Habitica API error: {move_response.get('error', move_req.status_code)}: "
+              f"{move_response.get('message', move_req.reason)}", file=sys.stderr)
+        sys.exit(1)

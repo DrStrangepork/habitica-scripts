@@ -56,4 +56,9 @@ if api_response.get('data', {}).get('preferences', {}).get('sleep', False):
     print("Already sleeping")
 else:
     req = requests.post(args.baseurl + "user/sleep", headers=headers, timeout=10)
+    sleep_response = req.json()
+    if not req.ok or not sleep_response.get('success', False):
+        print(f"Habitica API error: {sleep_response.get('error', req.status_code)}: "
+              f"{sleep_response.get('message', req.reason)}", file=sys.stderr)
+        sys.exit(1)
     print("Now sleeping at the Inn")

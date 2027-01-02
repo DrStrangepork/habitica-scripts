@@ -112,16 +112,41 @@ unequip(api_response.get('data', {}).get('items', {}).get('gear', {}).get('equip
 if args.cast in ("all", "both", "protect", "protectAura", "protectiveaura"):
     for _, v in aura.items():
         req = requests.post(args.baseurl + f'user/equip/equipped/{v}', headers=headers, timeout=10)
+        req_response = req.json()
+        if not req.ok or not req_response.get('success', False):
+            print(f"Habitica API error: {req_response.get('error', req.status_code)}: "
+                  f"{req_response.get('message', req.reason)}", file=sys.stderr)
+            sys.exit(1)
     spell = requests.post(args.baseurl + "user/class/cast/protectAura", headers=headers, timeout=10)
-    unequip(req.json().get('data', {}).get('gear', {}).get('equipped', {}))
+    spell_response = spell.json()
+    if not spell.ok or not spell_response.get('success', False):
+        print(f"Habitica API error: {spell_response.get('error', spell.status_code)}: "
+              f"{spell_response.get('message', spell.reason)}", file=sys.stderr)
+        sys.exit(1)
+    unequip(spell_response.get('data', {}).get('gear', {}).get('equipped', {}))
 
 # Blessing
 if args.cast in ("all", "both", "blessing", "healAll"):
     for _, v in blessing.items():
         req = requests.post(args.baseurl + f'user/equip/equipped/{v}', headers=headers, timeout=10)
+        req_response = req.json()
+        if not req.ok or not req_response.get('success', False):
+            print(f"Habitica API error: {req_response.get('error', req.status_code)}: "
+                  f"{req_response.get('message', req.reason)}", file=sys.stderr)
+            sys.exit(1)
     spell = requests.post(args.baseurl + "user/class/cast/healAll", headers=headers, timeout=10)
-    unequip(req.json().get('data', {}).get('gear', {}).get('equipped', {}))
+    spell_response = spell.json()
+    if not spell.ok or not spell_response.get('success', False):
+        print(f"Habitica API error: {spell_response.get('error', spell.status_code)}: "
+              f"{spell_response.get('message', spell.reason)}", file=sys.stderr)
+        sys.exit(1)
+    unequip(spell_response.get('data', {}).get('gear', {}).get('equipped', {}))
 
 # Equip for quest
 for _, v in quest.items():
     req = requests.post(args.baseurl + f'user/equip/equipped/{v}', headers=headers, timeout=10)
+    req_response = req.json()
+    if not req.ok or not req_response.get('success', False):
+        print(f"Habitica API error: {req_response.get('error', req.status_code)}: "
+              f"{req_response.get('message', req.reason)}", file=sys.stderr)
+        sys.exit(1)

@@ -29,14 +29,19 @@ def feed_pets(items, pets, food, url, headers):
             try:
                 feed_food = requests.post(f'{url}user/feed/{pet}/{food}', headers=headers, timeout=10)
                 feed_food.raise_for_status()
+                feed_response = feed_food.json()
+                if not feed_food.ok or not feed_response.get('success', False):
+                    print(f"Habitica API error: {feed_response.get('error', feed_food.status_code)}: "
+                          f"{feed_response.get('message', feed_food.reason)}", file=sys.stderr)
+                    sys.exit(1)
                 # If no errors, then food was consumed
                 items['food'][food] -= 1
                 # Avoid TooManyRequests/rate limit errors
                 time.sleep(2)
-                if feed_food.json()['data'] > 0:
-                    print(f"{feed_food.json()['message']} ({feed_food.json()['data'] / 50 * 100})")
+                if feed_response.get('data', 0) > 0:
+                    print(f"{feed_response.get('message')} ({feed_response.get('data', 0) / 50 * 100})")
                 else:
-                    print(f"{feed_food.json()['message']}")
+                    print(f"{feed_response.get('message')}")
                     items['mounts'][pet] = True
                     break
             except requests.exceptions.RequestException:

@@ -58,10 +58,16 @@ new_attr = {"attribute": args.attribute}
 # Get tasks
 req = requests.get(args.baseurl + "tasks/user", headers=headers, timeout=10)
 api_response = req.json()
-if req.reason == 'Not Found' or not api_response.get('success', True):
-    print("You have no Tasks")
-    sys.exit(0)
+if not req.ok or not api_response.get('success', False):
+    print(f"Habitica API error: {api_response.get('error', req.status_code)}: "
+          f"{api_response.get('message', req.reason)}", file=sys.stderr)
+    sys.exit(1)
 
 # Update tasks
 for task in api_response.get('data', []):
     update_req = requests.put(args.baseurl + "tasks/" + task['id'], headers=headers, timeout=10, data=json.dumps(new_attr))
+    update_response = update_req.json()
+    if not update_req.ok or not update_response.get('success', False):
+        print(f"Habitica API error: {update_response.get('error', update_req.status_code)}: "
+              f"{update_response.get('message', update_req.reason)}", file=sys.stderr)
+        sys.exit(1)

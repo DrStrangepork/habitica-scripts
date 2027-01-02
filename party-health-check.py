@@ -75,13 +75,18 @@ if user_response.get('data', {}).get('stats', {}).get('class') != "healer":
 
 for member in party_response['data']:
     mem_req = requests.get(args.baseurl + "members/" + member['id'], headers=headers, timeout=10)
-    member_hp = mem_req.json().get('data', {}).get('stats', {}).get('hp', 0)
+    mem_response = mem_req.json()
+    if not mem_req.ok or not mem_response.get('success', False):
+        print(f"Habitica API error: {mem_response.get('error', mem_req.status_code)}: "
+              f"{mem_response.get('message', mem_req.reason)}", file=sys.stderr)
+        sys.exit(1)
+    member_hp = mem_response.get('data', {}).get('stats', {}).get('hp', 0)
     if args.verbose or (not args.quiet and member_hp < args.hp):
         try:
             print(f"{member['profile']['name']}: {member_hp}")
         except UnicodeEncodeError:
             print(f"{member['id']}: {member_hp}")
-    while mem_req.json().get('data', {}).get('stats', {}).get('hp', 0) < args.hp:
+    while mem_response.get('data', {}).get('stats', {}).get('hp', 0) < args.hp:
         cast_req = requests.post(
             args.baseurl + "user/class/cast/healAll",
             headers=headers,
@@ -93,5 +98,10 @@ for member in party_response['data']:
                   f"{cast_response.get('message', cast_req.reason)}", file=sys.stderr)
             sys.exit(1)
         mem_req = requests.get(args.baseurl + "members/" + member['id'], headers=headers, timeout=10)
+        mem_response = mem_req.json()
+        if not mem_req.ok or not mem_response.get('success', False):
+            print(f"Habitica API error: {mem_response.get('error', mem_req.status_code)}: "
+                  f"{mem_response.get('message', mem_req.reason)}", file=sys.stderr)
+            sys.exit(1)
         if not args.quiet:
-            print(f"{member['profile']['name']}: {mem_req.json().get('data', {}).get('stats', {}).get('hp', 0)}")
+            print(f"{member['profile']['name']}: {mem_response.get('data', {}).get('stats', {}).get('hp', 0)}")
