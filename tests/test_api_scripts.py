@@ -41,9 +41,10 @@ class ApiServer:
                     "headers": self.headers,
                     "body": body,
                 })
-                body = json.dumps(payload).encode()
+                body = payload if isinstance(payload, bytes) else json.dumps(payload).encode()
                 self.send_response(status)
-                self.send_header("Content-Type", "application/json")
+                content_type = "text/plain" if isinstance(payload, bytes) else "application/json"
+                self.send_header("Content-Type", content_type)
                 self.send_header("Content-Length", str(len(body)))
                 self.end_headers()
                 self.wfile.write(body)
@@ -675,7 +676,8 @@ def test_refill_scripts_handle_api_error_without_data_key(script, option):
         )
 
     assert result.returncode == 1
-    assert "KeyError" not in result.stderr
+    assert "Habitica API error: BadRequest: Invalid request" in result.stderr
+    assert len(server.requests) == 1
 
 
 def test_cast_party_skills_handles_api_error_without_data_key():
@@ -706,7 +708,8 @@ def test_feed_pets_handles_api_error_without_data_key():
         )
 
     assert result.returncode == 1
-    assert "KeyError" not in result.stderr
+    assert "Habitica API error: BadRequest: Invalid request" in result.stderr
+    assert len(server.requests) == 1
 
 
 def test_push_todos_handles_api_error_without_data_key():
@@ -720,7 +723,9 @@ def test_push_todos_handles_api_error_without_data_key():
             *authenticated_arguments(server.base_url),
         )
 
-    assert "KeyError" not in result.stderr
+    assert result.returncode == 1
+    assert "Habitica API error: BadRequest: Invalid request" in result.stderr
+    assert len(server.requests) == 1
 
 
 def test_set_global_attribute_training_handles_api_error_without_data_key():
@@ -735,7 +740,9 @@ def test_set_global_attribute_training_handles_api_error_without_data_key():
             *authenticated_arguments(server.base_url),
         )
 
-    assert "KeyError" not in result.stderr
+    assert result.returncode == 1
+    assert "Habitica API error: BadRequest: Invalid request" in result.stderr
+    assert len(server.requests) == 1
 
 
 def test_cast_party_spells_with_equip_handles_api_error_without_data_key():
@@ -795,7 +802,40 @@ def test_autoforward_missed_dailys_handles_api_error_without_data_key():
             *authenticated_arguments(server.base_url),
         )
 
-    assert "KeyError" not in result.stderr
+    assert result.returncode == 1
+    assert "Habitica API error: BadRequest: Invalid request" in result.stderr
+    assert len(server.requests) == 1
+
+
+def test_autoforward_missed_dailys_handles_non_json_404_for_no_tags():
+    """Test that an empty 404 response is treated as having no tags."""
+    with ApiServer([(404, b"")]) as server:
+        result = run_script(
+            "autoforward-missed-dailys.py",
+            *authenticated_arguments(server.base_url),
+        )
+
+    assert result.returncode == 0
+    assert "You have no tags" in result.stdout
+    assert len(server.requests) == 1
+
+
+def test_autoforward_missed_dailys_handles_non_json_404_for_no_dailys():
+    """Test that an empty dailys 404 response exits without decoding JSON."""
+    responses = [
+        (200, {"success": True, "data": [{"id": "tag-id", "name": "auto-forward"}]}),
+        (200, {"success": True, "data": {"preferences": {"sleep": False}}}),
+        (404, b""),
+    ]
+    with ApiServer(responses) as server:
+        result = run_script(
+            "autoforward-missed-dailys.py",
+            *authenticated_arguments(server.base_url),
+        )
+
+    assert result.returncode == 0
+    assert "You have no dailys" in result.stdout
+    assert len(server.requests) == 3
 
 
 # Downstream validation tests

@@ -72,10 +72,10 @@ today = six.text_type(time.strftime("%Y-%m-%d"))
 todos_with_duedates = []
 
 req = requests.get(args.baseurl + "tasks/user?type=todos", headers=headers, timeout=10)
-api_response = req.json()
 if req.status_code == 404:
     print("You have no todos")
     sys.exit(0)
+api_response = req.json()
 if not req.ok or not api_response.get('success', False):
     print(f"Habitica API error: {api_response.get('error', req.status_code)}: "
           f"{api_response.get('message', req.reason)}", file=sys.stderr)
