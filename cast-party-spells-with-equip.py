@@ -11,7 +11,12 @@ def unequip(gear):
     for _, v in gear.items():
         # If item ~ "base_0", you are already unequipped, so skip
         if "base_0" not in v:
-            requests.post(args.baseurl + f'user/equip/equipped/{v}', headers=headers, timeout=10)
+            req = requests.post(args.baseurl + f'user/equip/equipped/{v}', headers=headers, timeout=10)
+            req_response = req.json()
+            if not req.ok or not req_response.get('success', False):
+                print(f"Habitica API error: {req_response.get('error', req.status_code)}: "
+                      f"{req_response.get('message', req.reason)}", file=sys.stderr)
+                sys.exit(1)
 
 
 # MAIN

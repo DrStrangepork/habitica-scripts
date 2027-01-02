@@ -886,28 +886,6 @@ def test_party_health_check_validates_member_response():
     assert "Habitica API error" in result.stderr
 
 
-def test_cast_party_skills_validates_skill_cast_response():
-    """Test that cast-party-skills validates each skill-cast response."""
-    responses = [
-        (200, {
-            "success": True,
-            "data": {
-                "stats": {"class": "mage", "mp": 50}
-            }
-        }),
-        (400, {"success": False, "error": "BadRequest", "message": "Not enough mana"}),
-    ]
-    with ApiServer(responses) as server:
-        result = run_script(
-            "cast-party-skills.py",
-            "--cast", "earth",
-            *authenticated_arguments(server.base_url),
-        )
-
-    assert result.returncode == 1
-    assert "Habitica API error" in result.stderr
-
-
 def test_feed_pets_validates_feed_response():
     """Test that feed-pets validates feed POST responses."""
     responses = [

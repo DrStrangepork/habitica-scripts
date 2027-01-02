@@ -28,9 +28,14 @@ def feed_pets(items, pets, food, url, headers):
         while items['food'][food] > 0:
             try:
                 feed_food = requests.post(f'{url}user/feed/{pet}/{food}', headers=headers, timeout=10)
+                if not feed_food.ok:
+                    feed_response = feed_food.json()
+                    print(f"Habitica API error: {feed_response.get('error', feed_food.status_code)}: "
+                          f"{feed_response.get('message', feed_food.reason)}", file=sys.stderr)
+                    sys.exit(1)
                 feed_food.raise_for_status()
                 feed_response = feed_food.json()
-                if not feed_food.ok or not feed_response.get('success', False):
+                if not feed_response.get('success', False):
                     print(f"Habitica API error: {feed_response.get('error', feed_food.status_code)}: "
                           f"{feed_response.get('message', feed_food.reason)}", file=sys.stderr)
                     sys.exit(1)
