@@ -655,13 +655,13 @@ def test_script_help_succeeds(script):
 
 
 @pytest.mark.parametrize(
-    ("script", "stat", "option"),
+    ("script", "option"),
     [
-        ("refill-health.py", "hp", "--hp"),
-        ("refill-mana.py", "mp", "--mp"),
+        ("refill-health.py", "--hp"),
+        ("refill-mana.py", "--mp"),
     ],
 )
-def test_refill_scripts_handle_api_error_without_data_key(script, stat, option):
+def test_refill_scripts_handle_api_error_without_data_key(script, option):
     """Test that refill scripts handle API errors gracefully without KeyError."""
     responses = [
         (400, {"success": False, "error": "BadRequest", "message": "Invalid request"}),

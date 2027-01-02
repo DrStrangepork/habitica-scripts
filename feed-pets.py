@@ -54,7 +54,7 @@ def feed_pets(items, pets, food, url, headers):
                         print(f"Habitica API error: {error_response.get('error', feed_food.status_code)}: "
                               f"{error_response.get('message', feed_food.reason)}", file=sys.stderr)
                         sys.exit(1)
-                except Exception:
+                except requests.exceptions.JSONDecodeError:
                     print(f"HTTP error: {e}", file=sys.stderr)
                     sys.exit(1)
             except requests.exceptions.RequestException as e:

@@ -64,7 +64,7 @@ if not req.ok or not api_response.get('success', False):
 
 current_hp = api_response.get('data', {}).get('stats', {}).get('hp')
 if current_hp is None:
-    print(f"Habitica API error: malformed user response - stats.hp missing", file=sys.stderr)
+    print("Habitica API error: malformed user response - stats.hp missing", file=sys.stderr)
     sys.exit(1)
 
 if current_hp < args.hp:

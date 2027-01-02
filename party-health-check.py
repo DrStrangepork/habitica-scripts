@@ -82,7 +82,7 @@ for member in party_response['data']:
         sys.exit(1)
     member_hp = mem_response.get('data', {}).get('stats', {}).get('hp')
     if member_hp is None:
-        print(f"Habitica API error: malformed member response - stats.hp missing", file=sys.stderr)
+        print("Habitica API error: malformed member response - stats.hp missing", file=sys.stderr)
         sys.exit(1)
     if args.verbose or (not args.quiet and member_hp < args.hp):
         try:
@@ -108,7 +108,7 @@ for member in party_response['data']:
             sys.exit(1)
         member_hp = mem_response.get('data', {}).get('stats', {}).get('hp')
         if member_hp is None:
-            print(f"Habitica API error: malformed member response - stats.hp missing", file=sys.stderr)
+            print("Habitica API error: malformed member response - stats.hp missing", file=sys.stderr)
             sys.exit(1)
         if not args.quiet:
             print(f"{member['profile']['name']}: {member_hp}")

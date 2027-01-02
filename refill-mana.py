@@ -64,7 +64,7 @@ if not req.ok or not api_response.get('success', False):
 
 current_mp = api_response.get('data', {}).get('stats', {}).get('mp')
 if current_mp is None:
-    print(f"Habitica API error: malformed user response - stats.mp missing", file=sys.stderr)
+    print("Habitica API error: malformed user response - stats.mp missing", file=sys.stderr)
     sys.exit(1)
 
 if current_mp < args.mp:

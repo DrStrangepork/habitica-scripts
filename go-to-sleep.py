@@ -54,7 +54,7 @@ if not req.ok or not api_response.get('success', False):
 
 sleep_pref = api_response.get('data', {}).get('preferences', {}).get('sleep')
 if sleep_pref is None:
-    print(f"Habitica API error: malformed user response - sleep preference missing", file=sys.stderr)
+    print("Habitica API error: malformed user response - sleep preference missing", file=sys.stderr)
     sys.exit(1)
 
 if sleep_pref:
